@@ -1,0 +1,218 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 444" width="920" height="444">
+  <defs>
+    <style>
+      .title { font-family: 'Segoe UI', 'Microsoft YaHei', 'PingFang SC', sans-serif; font-size: 17px; font-weight: 700; fill: #0F172A; }
+      .h2 { font-family: 'Segoe UI', 'Microsoft YaHei', 'PingFang SC', sans-serif; font-size: 13.5px; font-weight: 700; fill: #1E293B; }
+      .small { font-family: 'Segoe UI', 'Microsoft YaHei', 'PingFang SC', sans-serif; font-size: 11px; fill: #475569; }
+      .tiny { font-family: 'Segoe UI', 'Microsoft YaHei', 'PingFang SC', sans-serif; font-size: 10px; fill: #64748B; }
+      .mono { font-family: 'Consolas', 'Cascadia Code', 'Courier New', monospace; font-size: 12px; font-weight: 600; fill: #1E293B; }
+      .mono-sm { font-family: 'Consolas', 'Cascadia Code', 'Courier New', monospace; font-size: 10.8px; fill: #334155; }
+    </style>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#475569"/>
+    </marker>
+    <marker id="arrow-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#2563EB"/>
+    </marker>
+    <marker id="arrow-teal" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#0D9488"/>
+    </marker>
+    <marker id="arrow-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#D97706"/>
+    </marker>
+    <marker id="arrow-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#E11D48"/>
+    </marker>
+  </defs>
+  <rect x="0.5" y="0.5" width="919" height="443" rx="14" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="26" y="34" class="title">Transformer：Encoder–Decoder vs Decoder-only</text>
+
+<rect x="24" y="52" width="560" height="372" rx="12" fill="#FAFBFC" stroke="#CBD5E1"/>
+<text x="42" y="76" class="h2" fill="#1E293B">原版 Transformer（Encoder–Decoder）</text>
+<rect x="44" y="122" width="210" height="206" rx="10" fill="#EFF6FF" stroke="#93C5FD" stroke-dasharray="5,3"/>
+<text x="54" y="140" class="tiny" fill="#1D4ED8" font-weight="700">Encoder × N</text>
+<rect x="64" y="266" width="170" height="38" rx="7" fill="#FFFFFF" stroke="#2563EB" stroke-width="1.5"/>
+<text x="149.0" y="282.0" text-anchor="middle" class="small" fill="#1D4ED8" font-weight="700">双向多头自注意力</text>
+<text x="149.0" y="297.0" text-anchor="middle" class="tiny" fill="#475569">Add &amp; LN</text>
+<rect x="64" y="166" width="170" height="38" rx="7" fill="#FFFFFF" stroke="#0D9488" stroke-width="1.5"/>
+<text x="149.0" y="182.0" text-anchor="middle" class="small" fill="#0F766E" font-weight="700">FFN</text>
+<text x="149.0" y="197.0" text-anchor="middle" class="tiny" fill="#475569">Add &amp; LN</text>
+<line x1="149" y1="266" x2="149" y2="210" stroke="#475569" stroke-width="1.6" marker-end="url(#arrow)"/>
+<rect x="58" y="352" width="182" height="32" rx="7" fill="#FEF3C7" stroke="#D97706" stroke-width="1.5"/>
+<text x="149.0" y="372.0" text-anchor="middle" class="small" fill="#92400E" font-weight="700">Embedding + PE</text>
+<line x1="149" y1="352" x2="149" y2="308" stroke="#475569" stroke-width="1.6" marker-end="url(#arrow)"/>
+<text x="149" y="406" text-anchor="middle" class="small" font-weight="600">源序列</text>
+<rect x="330" y="122" width="234" height="206" rx="10" fill="#F5F3FF" stroke="#C4B5FD" stroke-dasharray="5,3"/>
+<text x="340" y="140" class="tiny" fill="#6D28D9" font-weight="700">Decoder × N</text>
+<rect x="352" y="280" width="190" height="34" rx="7" fill="#FFFFFF" stroke="#7C3AED" stroke-width="1.5"/>
+<text x="447.0" y="294.0" text-anchor="middle" class="small" fill="#6D28D9" font-weight="700">Causal 自注意力</text>
+<text x="447.0" y="309.0" text-anchor="middle" class="tiny" fill="#475569">Add &amp; LN</text>
+<rect x="352" y="214" width="190" height="42" rx="7" fill="#FFF1F2" stroke="#E11D48" stroke-width="1.5"/>
+<text x="447.0" y="232.0" text-anchor="middle" class="small" fill="#BE123C" font-weight="700">Cross-Attention（Q/K,V）</text>
+<text x="447.0" y="247.0" text-anchor="middle" class="tiny" fill="#475569">Add &amp; LN</text>
+<rect x="352" y="154" width="190" height="34" rx="7" fill="#FFFFFF" stroke="#0D9488" stroke-width="1.5"/>
+<text x="447.0" y="168.0" text-anchor="middle" class="small" fill="#0F766E" font-weight="700">FFN</text>
+<text x="447.0" y="183.0" text-anchor="middle" class="tiny" fill="#475569">Add &amp; LN</text>
+<line x1="447" y1="280" x2="447" y2="260" stroke="#475569" stroke-width="1.6" marker-end="url(#arrow)"/>
+<line x1="447" y1="214" x2="447" y2="192" stroke="#475569" stroke-width="1.6" marker-end="url(#arrow)"/>
+<path d="M 149 166 L 149 148 L 288 148 L 288 235 L 347 235" fill="none" stroke="#E11D48" stroke-width="2" marker-end="url(#arrow-rose)"/>
+<rect x="260" y="186" width="56" height="24" rx="5" fill="#FFF1F2" stroke="#FDA4AF"/>
+<g transform="translate(273.99,190.91) scale(1.1733)"><defs>
+  
+ </defs>
+ <g id="tex70_figure_1">
+  
+  <g id="tex70_text_1">
+   <!-- $K,\, V$ -->
+   <g style="fill: #be123c" transform="translate(0.72 9.078281) scale(0.11 -0.11)">
+    <defs>
+     <path id="tex70_Cmmi10-4b" d="M 300 0 
+Q 238 0 238 84 
+Q 241 100 250 139 
+Q 259 178 276 201 
+Q 294 225 319 225 
+Q 709 225 863 269 
+Q 947 297 984 441 
+L 1863 3956 
+Q 1875 4019 1875 4044 
+Q 1875 4113 1797 4122 
+Q 1678 4147 1338 4147 
+Q 1275 4147 1275 4231 
+Q 1297 4313 1309 4342 
+Q 1322 4372 1381 4372 
+L 3103 4372 
+Q 3169 4372 3169 4288 
+Q 3166 4272 3156 4234 
+Q 3147 4197 3131 4172 
+Q 3116 4147 3084 4147 
+Q 2694 4147 2541 4103 
+Q 2456 4072 2419 3928 
+L 1900 1856 
+L 4409 3794 
+Q 4416 3806 4489 3879 
+Q 4563 3953 4563 4025 
+Q 4563 4147 4347 4147 
+Q 4281 4147 4281 4231 
+Q 4294 4281 4301 4309 
+Q 4309 4338 4329 4355 
+Q 4350 4372 4391 4372 
+L 5631 4372 
+Q 5666 4372 5681 4347 
+Q 5697 4322 5697 4288 
+Q 5694 4272 5683 4231 
+Q 5672 4191 5655 4169 
+Q 5638 4147 5606 4147 
+Q 5138 4147 4581 3713 
+Q 4578 3709 4572 3707 
+Q 4566 3706 4559 3704 
+Q 4553 3703 4550 3700 
+L 3231 2675 
+L 4191 428 
+Q 4278 288 4378 256 
+Q 4478 225 4684 225 
+Q 4750 225 4750 141 
+Q 4731 66 4712 33 
+Q 4694 0 4641 0 
+L 3156 0 
+Q 3097 0 3097 84 
+Q 3106 150 3118 187 
+Q 3131 225 3181 225 
+Q 3344 225 3458 258 
+Q 3572 291 3572 409 
+Q 3572 453 3566 475 
+L 2772 2322 
+L 1838 1600 
+L 1544 416 
+Q 1528 338 1528 325 
+Q 1528 259 1606 250 
+Q 1728 225 2069 225 
+Q 2131 225 2131 141 
+Q 2109 50 2096 25 
+Q 2084 0 2022 0 
+L 300 0 
+z
+" transform="scale(0.015625)"/>
+     <path id="tex70_Cmmi10-3b" d="M 634 -1153 
+Q 634 -1125 659 -1100 
+Q 891 -878 1019 -587 
+Q 1147 -297 1147 25 
+L 1147 103 
+Q 1044 0 891 0 
+Q 744 0 641 103 
+Q 538 206 538 353 
+Q 538 503 641 603 
+Q 744 703 891 703 
+Q 1119 703 1216 492 
+Q 1313 281 1313 25 
+Q 1313 -331 1170 -651 
+Q 1028 -972 769 -1228 
+Q 744 -1241 728 -1241 
+Q 697 -1241 665 -1212 
+Q 634 -1184 634 -1153 
+z
+" transform="scale(0.015625)"/>
+     <path id="tex70_Cmmi10-56" d="M 1409 -72 
+L 897 4006 
+Q 850 4147 416 4147 
+Q 353 4147 353 4231 
+Q 366 4300 384 4336 
+Q 403 4372 459 4372 
+L 2022 4372 
+Q 2056 4372 2072 4347 
+Q 2088 4322 2088 4288 
+Q 2063 4147 2003 4147 
+Q 1503 4147 1472 3975 
+L 1894 628 
+L 3866 3775 
+Q 3922 3881 3922 3944 
+Q 3922 4056 3820 4101 
+Q 3719 4147 3584 4147 
+Q 3519 4147 3519 4231 
+Q 3531 4281 3540 4309 
+Q 3550 4338 3569 4355 
+Q 3588 4372 3628 4372 
+L 4863 4372 
+Q 4922 4372 4922 4288 
+Q 4897 4147 4838 4147 
+Q 4356 4147 4084 3725 
+Q 4072 3713 4063 3713 
+L 1703 -72 
+Q 1656 -141 1581 -141 
+L 1491 -141 
+Q 1419 -141 1409 -72 
+z
+" transform="scale(0.015625)"/>
+    </defs>
+    <use href="#tex70_Cmmi10-4b" transform="translate(0 0.6875)"/>
+    <use href="#tex70_Cmmi10-3b" transform="translate(84.912109 0.6875)"/>
+    <use href="#tex70_Cmmi10-56" transform="translate(144.788704 0.6875)"/>
+   </g>
+  </g>
+ </g></g>
+<rect x="352" y="352" width="190" height="32" rx="7" fill="#FEF3C7" stroke="#D97706" stroke-width="1.5"/>
+<text x="447.0" y="372.0" text-anchor="middle" class="small" fill="#92400E" font-weight="700">Embedding + PE</text>
+<line x1="447" y1="352" x2="447" y2="318" stroke="#475569" stroke-width="1.6" marker-end="url(#arrow)"/>
+<text x="447" y="406" text-anchor="middle" class="small" font-weight="600">目标序列（&lt;sos&gt;）</text>
+<rect x="366" y="74" width="162" height="32" rx="7" fill="#ECFDF5" stroke="#059669" stroke-width="1.5"/>
+<text x="447.0" y="94.0" text-anchor="middle" class="small" fill="#065F46" font-weight="700">LM Head → logits</text>
+<line x1="447" y1="154" x2="447" y2="110" stroke="#059669" stroke-width="1.8" marker-end="url(#arrow-teal)"/>
+<rect x="604" y="52" width="292" height="372" rx="12" fill="#F0FDF4" stroke="#86EFAC"/>
+<text x="622" y="76" class="h2" fill="#14532D">典型现代 Decoder-only 示例</text>
+<rect x="656" y="98" width="188" height="34" rx="7" fill="#ECFDF5" stroke="#059669" stroke-width="1.5"/>
+<text x="750.0" y="112.0" text-anchor="middle" class="small" fill="#065F46" font-weight="700">LM Head → logits</text>
+<text x="750.0" y="127.0" text-anchor="middle" class="tiny" fill="#475569">解码时再采样</text>
+<rect x="630" y="156" width="240" height="172" rx="10" fill="#FFFFFF" stroke="#4ADE80" stroke-width="1.5"/>
+<text x="642" y="174" class="tiny" fill="#15803D" font-weight="700">Block × L（如 Pre-RMSNorm）</text>
+<rect x="648" y="260" width="204" height="46" rx="7" fill="#EFF6FF" stroke="#2563EB" stroke-width="1.5"/>
+<text x="750.0" y="280.0" text-anchor="middle" class="small" fill="#1D4ED8" font-weight="700">Causal Attn（如 GQA / MLA）</text>
+<text x="750.0" y="295.0" text-anchor="middle" class="tiny" fill="#475569">RoPE · Add</text>
+<rect x="648" y="192" width="204" height="42" rx="7" fill="#F0FDFA" stroke="#0D9488" stroke-width="1.5"/>
+<text x="750.0" y="210.0" text-anchor="middle" class="small" fill="#0F766E" font-weight="700">SwiGLU FFN</text>
+<text x="750.0" y="225.0" text-anchor="middle" class="tiny" fill="#475569">Add</text>
+<line x1="750" y1="260" x2="750" y2="238" stroke="#475569" stroke-width="1.6" marker-end="url(#arrow)"/>
+<line x1="750" y1="192" x2="750" y2="136" stroke="#059669" stroke-width="1.8" marker-end="url(#arrow-teal)"/>
+<rect x="648" y="352" width="204" height="32" rx="7" fill="#FEF3C7" stroke="#D97706" stroke-width="1.5"/>
+<text x="750.0" y="372.0" text-anchor="middle" class="small" fill="#92400E" font-weight="700">Tokenizer → Embedding</text>
+<line x1="750" y1="352" x2="750" y2="310" stroke="#475569" stroke-width="1.6" marker-end="url(#arrow)"/>
+<text x="750" y="406" text-anchor="middle" class="small" font-weight="600">统一序列（推理可配 KV Cache）</text>
+</svg>

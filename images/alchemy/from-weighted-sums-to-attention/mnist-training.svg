@@ -1,0 +1,116 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 376" width="920" height="376">
+  <defs>
+    <style>
+      .title { font-family: 'Segoe UI', 'Microsoft YaHei', 'PingFang SC', sans-serif; font-size: 17px; font-weight: 700; fill: #0F172A; }
+      .h2 { font-family: 'Segoe UI', 'Microsoft YaHei', 'PingFang SC', sans-serif; font-size: 13.5px; font-weight: 700; fill: #1E293B; }
+      .small { font-family: 'Segoe UI', 'Microsoft YaHei', 'PingFang SC', sans-serif; font-size: 11px; fill: #475569; }
+      .tiny { font-family: 'Segoe UI', 'Microsoft YaHei', 'PingFang SC', sans-serif; font-size: 10px; fill: #64748B; }
+      .mono { font-family: 'Consolas', 'Cascadia Code', 'Courier New', monospace; font-size: 12px; font-weight: 600; fill: #1E293B; }
+      .mono-sm { font-family: 'Consolas', 'Cascadia Code', 'Courier New', monospace; font-size: 10.8px; fill: #334155; }
+    </style>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#475569"/>
+    </marker>
+    <marker id="arrow-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#2563EB"/>
+    </marker>
+  </defs>
+  <rect x="0.5" y="0.5" width="919" height="375" rx="14" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="26" y="34" class="title">MNIST 实测（10 Epochs）</text>
+
+<rect x="24" y="52" width="560" height="304" rx="10" fill="#FAFBFC" stroke="#CBD5E1"/>
+<text x="42" y="76" class="h2">Test Accuracy (%)</text>
+<line x1="78" y1="308.0" x2="556" y2="308.0" stroke="#E2E8F0" stroke-width="1"/>
+<text x="70" y="312.0" text-anchor="end" class="tiny">0%</text>
+<line x1="78" y1="264.8" x2="556" y2="264.8" stroke="#E2E8F0" stroke-width="1"/>
+<text x="70" y="268.8" text-anchor="end" class="tiny">20%</text>
+<line x1="78" y1="221.6" x2="556" y2="221.6" stroke="#E2E8F0" stroke-width="1"/>
+<text x="70" y="225.6" text-anchor="end" class="tiny">40%</text>
+<line x1="78" y1="178.4" x2="556" y2="178.4" stroke="#E2E8F0" stroke-width="1"/>
+<text x="70" y="182.4" text-anchor="end" class="tiny">60%</text>
+<line x1="78" y1="135.2" x2="556" y2="135.2" stroke="#E2E8F0" stroke-width="1"/>
+<text x="70" y="139.2" text-anchor="end" class="tiny">80%</text>
+<line x1="78" y1="92.0" x2="556" y2="92.0" stroke="#E2E8F0" stroke-width="1"/>
+<text x="70" y="96.0" text-anchor="end" class="tiny">100%</text>
+<line x1="78" y1="102.8" x2="556" y2="102.8" stroke="#CBD5E1" stroke-width="1" stroke-dasharray="4,3"/>
+<line x1="78.0" y1="92" x2="78.0" y2="308" stroke="#E2E8F0" stroke-width="1"/>
+<text x="78.0" y="324" text-anchor="middle" class="tiny">Ep 0</text>
+<line x1="173.6" y1="92" x2="173.6" y2="308" stroke="#E2E8F0" stroke-width="1"/>
+<text x="173.6" y="324" text-anchor="middle" class="tiny">Ep 2</text>
+<line x1="269.2" y1="92" x2="269.2" y2="308" stroke="#E2E8F0" stroke-width="1"/>
+<text x="269.2" y="324" text-anchor="middle" class="tiny">Ep 4</text>
+<line x1="364.8" y1="92" x2="364.8" y2="308" stroke="#E2E8F0" stroke-width="1"/>
+<text x="364.8" y="324" text-anchor="middle" class="tiny">Ep 6</text>
+<line x1="460.4" y1="92" x2="460.4" y2="308" stroke="#E2E8F0" stroke-width="1"/>
+<text x="460.4" y="324" text-anchor="middle" class="tiny">Ep 8</text>
+<line x1="556.0" y1="92" x2="556.0" y2="308" stroke="#E2E8F0" stroke-width="1"/>
+<text x="556.0" y="324" text-anchor="middle" class="tiny">Ep 10</text>
+<line x1="78" y1="92" x2="78" y2="308" stroke="#64748B" stroke-width="1.3"/>
+<line x1="78" y1="308" x2="556" y2="308" stroke="#64748B" stroke-width="1.3"/>
+<polyline points="78.0,286.2 125.8,248.3 173.6,202.4 221.4,168.6 269.2,146.2 317.0,135.0 364.8,129.3 412.6,123.4 460.4,120.9 508.2,119.3 556.0,117.8" fill="none" stroke="#D97706" stroke-width="2.6" stroke-dasharray="6,3"/>
+<circle cx="78.0" cy="286.2" r="3.4" fill="#FFFFFF" stroke="#D97706" stroke-width="2"/>
+<circle cx="125.8" cy="248.3" r="3.4" fill="#FFFFFF" stroke="#D97706" stroke-width="2"/>
+<circle cx="173.6" cy="202.4" r="3.4" fill="#FFFFFF" stroke="#D97706" stroke-width="2"/>
+<circle cx="221.4" cy="168.6" r="3.4" fill="#FFFFFF" stroke="#D97706" stroke-width="2"/>
+<circle cx="269.2" cy="146.2" r="3.4" fill="#FFFFFF" stroke="#D97706" stroke-width="2"/>
+<circle cx="317.0" cy="135.0" r="3.4" fill="#FFFFFF" stroke="#D97706" stroke-width="2"/>
+<circle cx="364.8" cy="129.3" r="3.4" fill="#FFFFFF" stroke="#D97706" stroke-width="2"/>
+<circle cx="412.6" cy="123.4" r="3.4" fill="#FFFFFF" stroke="#D97706" stroke-width="2"/>
+<circle cx="460.4" cy="120.9" r="3.4" fill="#FFFFFF" stroke="#D97706" stroke-width="2"/>
+<circle cx="508.2" cy="119.3" r="3.4" fill="#FFFFFF" stroke="#D97706" stroke-width="2"/>
+<circle cx="556.0" cy="117.8" r="3.4" fill="#FFFFFF" stroke="#D97706" stroke-width="2"/>
+<text x="550.0" y="131.8" text-anchor="end" class="mono-sm" fill="#D97706" font-weight="700">88.04%</text>
+<polyline points="78.0,285.9 125.8,105.4 173.6,101.8 221.4,100.3 269.2,98.9 317.0,98.6 364.8,97.9 412.6,97.9 460.4,97.1 508.2,96.7 556.0,96.6" fill="none" stroke="#2563EB" stroke-width="2.6"/>
+<circle cx="78.0" cy="285.9" r="3.4" fill="#FFFFFF" stroke="#2563EB" stroke-width="2"/>
+<circle cx="125.8" cy="105.4" r="3.4" fill="#FFFFFF" stroke="#2563EB" stroke-width="2"/>
+<circle cx="173.6" cy="101.8" r="3.4" fill="#FFFFFF" stroke="#2563EB" stroke-width="2"/>
+<circle cx="221.4" cy="100.3" r="3.4" fill="#FFFFFF" stroke="#2563EB" stroke-width="2"/>
+<circle cx="269.2" cy="98.9" r="3.4" fill="#FFFFFF" stroke="#2563EB" stroke-width="2"/>
+<circle cx="317.0" cy="98.6" r="3.4" fill="#FFFFFF" stroke="#2563EB" stroke-width="2"/>
+<circle cx="364.8" cy="97.9" r="3.4" fill="#FFFFFF" stroke="#2563EB" stroke-width="2"/>
+<circle cx="412.6" cy="97.9" r="3.4" fill="#FFFFFF" stroke="#2563EB" stroke-width="2"/>
+<circle cx="460.4" cy="97.1" r="3.4" fill="#FFFFFF" stroke="#2563EB" stroke-width="2"/>
+<circle cx="508.2" cy="96.7" r="3.4" fill="#FFFFFF" stroke="#2563EB" stroke-width="2"/>
+<circle cx="556.0" cy="96.6" r="3.4" fill="#FFFFFF" stroke="#2563EB" stroke-width="2"/>
+<text x="550.0" y="109.6" text-anchor="end" class="mono-sm" fill="#2563EB" font-weight="700">97.86%</text>
+<polyline points="78.0,287.3 125.8,99.0 173.6,97.2 221.4,95.7 269.2,95.2 317.0,94.8 364.8,95.1 412.6,94.6 460.4,94.9 508.2,94.4 556.0,94.7" fill="none" stroke="#0D9488" stroke-width="2.6"/>
+<circle cx="78.0" cy="287.3" r="3.4" fill="#FFFFFF" stroke="#0D9488" stroke-width="2"/>
+<circle cx="125.8" cy="99.0" r="3.4" fill="#FFFFFF" stroke="#0D9488" stroke-width="2"/>
+<circle cx="173.6" cy="97.2" r="3.4" fill="#FFFFFF" stroke="#0D9488" stroke-width="2"/>
+<circle cx="221.4" cy="95.7" r="3.4" fill="#FFFFFF" stroke="#0D9488" stroke-width="2"/>
+<circle cx="269.2" cy="95.2" r="3.4" fill="#FFFFFF" stroke="#0D9488" stroke-width="2"/>
+<circle cx="317.0" cy="94.8" r="3.4" fill="#FFFFFF" stroke="#0D9488" stroke-width="2"/>
+<circle cx="364.8" cy="95.1" r="3.4" fill="#FFFFFF" stroke="#0D9488" stroke-width="2"/>
+<circle cx="412.6" cy="94.6" r="3.4" fill="#FFFFFF" stroke="#0D9488" stroke-width="2"/>
+<circle cx="460.4" cy="94.9" r="3.4" fill="#FFFFFF" stroke="#0D9488" stroke-width="2"/>
+<circle cx="508.2" cy="94.4" r="3.4" fill="#FFFFFF" stroke="#0D9488" stroke-width="2"/>
+<circle cx="556.0" cy="94.7" r="3.4" fill="#FFFFFF" stroke="#0D9488" stroke-width="2"/>
+<text x="550.0" y="84.7" text-anchor="end" class="mono-sm" fill="#0D9488" font-weight="700">98.73%</text>
+<rect x="274" y="198" width="268" height="78" rx="8" fill="#FFFFFF" stroke="#CBD5E1" opacity="0.96"/>
+<line x1="286" y1="215" x2="308" y2="215" stroke="#D97706" stroke-width="2.6" stroke-dasharray="6,3"/>
+<text x="316" y="219" class="small" fill="#1E293B" font-weight="600">MLP (Sigmoid + MSE + SGD)</text>
+<line x1="286" y1="238" x2="308" y2="238" stroke="#2563EB" stroke-width="2.6"/>
+<text x="316" y="242" class="small" fill="#1E293B" font-weight="600">MLP (ReLU + CE + AdamW)</text>
+<line x1="286" y1="261" x2="308" y2="261" stroke="#0D9488" stroke-width="2.6"/>
+<text x="316" y="265" class="small" fill="#1E293B" font-weight="600">3×3 CNN (ReLU + CE + AdamW)</text>
+<rect x="602" y="52" width="294" height="304" rx="10" fill="#FAFBFC" stroke="#CBD5E1"/>
+<text x="620" y="76" class="h2">参数量与精度</text>
+<rect x="616" y="94" width="266" height="68" rx="8" fill="#FFFBEB" stroke="#D97706" stroke-width="1.3"/>
+<text x="626" y="116" class="small" fill="#0F172A" font-weight="700">MLP · Sigmoid + MSE</text>
+<text x="872" y="116" text-anchor="end" class="mono" fill="#D97706">88.04%</text>
+<text x="626" y="134" class="tiny" fill="#475569">101,770 params</text>
+<rect x="626" y="142" width="246" height="8" rx="4" fill="#E2E8F0"/>
+<rect x="626" y="142" width="216.6" height="8" rx="4" fill="#D97706"/>
+<rect x="616" y="176" width="266" height="68" rx="8" fill="#EFF6FF" stroke="#2563EB" stroke-width="1.3"/>
+<text x="626" y="198" class="small" fill="#0F172A" font-weight="700">MLP · ReLU + CE</text>
+<text x="872" y="198" text-anchor="end" class="mono" fill="#2563EB">97.86%</text>
+<text x="626" y="216" class="tiny" fill="#475569">101,770 params</text>
+<rect x="626" y="224" width="246" height="8" rx="4" fill="#E2E8F0"/>
+<rect x="626" y="224" width="240.7" height="8" rx="4" fill="#2563EB"/>
+<rect x="616" y="258" width="266" height="68" rx="8" fill="#F0FDFA" stroke="#0D9488" stroke-width="1.3"/>
+<text x="626" y="280" class="small" fill="#0F172A" font-weight="700">3×3 CNN · ReLU + CE</text>
+<text x="872" y="280" text-anchor="end" class="mono" fill="#0D9488">98.90%</text>
+<text x="626" y="298" class="tiny" fill="#475569">20,490 params (1/5)</text>
+<rect x="626" y="306" width="246" height="8" rx="4" fill="#E2E8F0"/>
+<rect x="626" y="306" width="243.3" height="8" rx="4" fill="#0D9488"/>
+</svg>

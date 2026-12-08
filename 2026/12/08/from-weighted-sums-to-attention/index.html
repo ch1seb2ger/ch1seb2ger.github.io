@@ -1,0 +1,832 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width">
+<meta name="theme-color" content="#222" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#222" media="(prefers-color-scheme: dark)"><meta name="generator" content="Hexo 7.3.0">
+
+  <link rel="apple-touch-icon" sizes="180x180" href="/images/apple-touch-icon-next.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="/images/favicon-32x32-next.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="/images/favicon-16x16-next.png">
+  <link rel="mask-icon" href="/images/logo.svg" color="#222">
+
+<link rel="stylesheet" href="/css/main.css">
+
+
+
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.3.1/css/all.min.css" integrity="sha256-4Lad8m4ZWW1Lgb9+sMVLYEfnIh7BjV1NQMEe79Pviks=" crossorigin="anonymous">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/3.1.1/animate.min.css" integrity="sha256-PR7ttpcvz8qrF57fur/yAx1qXMFJeJFiA6pSzWi0OIE=" crossorigin="anonymous">
+
+<script class="next-config" data-name="main" type="application/json">{"hostname":"ch1seb2ger.github.io","root":"/","images":"/images","scheme":"Muse","darkmode":true,"version":"8.29.1","exturl":false,"sidebar":{"position":"left","width_expanded":320,"width_dual_column":240,"display":"post","padding":18,"offset":12},"hljswrap":true,"codeblock":{"theme":{"light":"default","dark":"stackoverflow-dark"},"prism":{"light":"prism","dark":"prism-dark"},"copy_button":{"enable":false,"style":null},"fold":{"enable":false,"height":500},"language":false},"bookmark":{"enable":false,"color":"#222","save":"auto"},"mediumzoom":false,"pangu":false,"comments":{"style":"tabs","active":null,"storage":true,"lazyload":false,"nav":null},"stickytabs":false,"motion":{"enable":true,"async":false,"duration":200,"transition":{"menu_item":"fadeInDown","post_block":"fadeIn","post_header":"fadeInDown","post_body":"fadeInDown","coll_header":"fadeInLeft","sidebar":"fadeInUp"}},"i18n":{"placeholder":"Searching...","empty":"We didn't find any results for the search: ${query}","hits_time":"${hits} results found in ${time} ms","hits":"${hits} results found"}}</script><script src="/js/config.js" defer></script>
+
+    <meta name="description" content="从静态加权求和到动态注意力：速通感知机、CNN、ResNet、RNN 与现代 Transformer。  神经网络本质上是一个可学习的函数：对输入各元素做加权求和，再经过非线性变换，层层映射得到输出；决定能力的权重全由训练习得。">
+<meta property="og:type" content="article">
+<meta property="og:title" content="从加权求和到注意力：神经网络如何学习">
+<meta property="og:url" content="https://ch1seb2ger.github.io/2026/12/08/from-weighted-sums-to-attention/index.html">
+<meta property="og:site_name" content="Spark">
+<meta property="og:description" content="从静态加权求和到动态注意力：速通感知机、CNN、ResNet、RNN 与现代 Transformer。  神经网络本质上是一个可学习的函数：对输入各元素做加权求和，再经过非线性变换，层层映射得到输出；决定能力的权重全由训练习得。">
+<meta property="og:locale" content="en_US">
+<meta property="og:image" content="https://ch1seb2ger.github.io/images/alchemy/from-weighted-sums-to-attention/mlp-forward.svg">
+<meta property="og:image" content="https://ch1seb2ger.github.io/images/alchemy/from-weighted-sums-to-attention/activations.svg">
+<meta property="og:image" content="https://ch1seb2ger.github.io/images/alchemy/from-weighted-sums-to-attention/softmax-temperature.svg">
+<meta property="og:image" content="https://ch1seb2ger.github.io/images/alchemy/from-weighted-sums-to-attention/mnist-training.svg">
+<meta property="og:image" content="https://ch1seb2ger.github.io/images/alchemy/from-weighted-sums-to-attention/cnn-im2col.svg">
+<meta property="og:image" content="https://ch1seb2ger.github.io/images/alchemy/from-weighted-sums-to-attention/resnet-block.svg">
+<meta property="og:image" content="https://ch1seb2ger.github.io/images/alchemy/from-weighted-sums-to-attention/rnn-lstm-gru.svg">
+<meta property="og:image" content="https://ch1seb2ger.github.io/images/alchemy/from-weighted-sums-to-attention/transformer-arch.svg">
+<meta property="og:image" content="https://ch1seb2ger.github.io/images/alchemy/from-weighted-sums-to-attention/self-attention.svg">
+<meta property="og:image" content="https://ch1seb2ger.github.io/images/alchemy/from-weighted-sums-to-attention/multi-head-attention.svg">
+<meta property="og:image" content="https://ch1seb2ger.github.io/images/alchemy/from-weighted-sums-to-attention/norm-and-prepost.svg">
+<meta property="og:image" content="https://ch1seb2ger.github.io/images/alchemy/from-weighted-sums-to-attention/positional-encoding-rope.svg">
+<meta property="og:image" content="https://ch1seb2ger.github.io/images/alchemy/from-weighted-sums-to-attention/kv-cache-gqa-mla.svg">
+<meta property="article:published_time" content="2026-12-08T08:31:34.000Z">
+<meta property="article:modified_time" content="2026-12-08T08:34:46.776Z">
+<meta property="article:author" content="ch1seb2ger">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:image" content="https://ch1seb2ger.github.io/images/alchemy/from-weighted-sums-to-attention/mlp-forward.svg">
+
+
+<link rel="canonical" href="https://ch1seb2ger.github.io/2026/12/08/from-weighted-sums-to-attention/">
+
+
+<script class="next-config" data-name="page" type="application/json">{"sidebar":"","isHome":false,"isPost":true,"lang":"en","comments":true,"permalink":"https://ch1seb2ger.github.io/2026/12/08/from-weighted-sums-to-attention/","path":"2026/12/08/from-weighted-sums-to-attention/","title":"从加权求和到注意力：神经网络如何学习"}</script>
+
+<script class="next-config" data-name="calendar" type="application/json">""</script>
+<title>从加权求和到注意力：神经网络如何学习 | Spark</title>
+  
+
+
+
+
+
+
+
+
+  
+<script src="/js/utils.js" defer></script><script src="/js/motion.js" defer></script><script src="/js/sidebar.js" defer></script><script src="/js/next-boot.js" defer></script>
+
+  
+
+
+
+
+
+
+  
+
+
+
+
+  
+
+  <script class="next-config" data-name="enableMath" type="application/json">true</script><script class="next-config" data-name="mathjax" type="application/json">{"enable":true,"tags":"none","display_overflow":"scroll","js":{"url":"https://cdnjs.cloudflare.com/ajax/libs/mathjax/4.1.3/tex-mml-chtml.js","integrity":"sha256-ihPtDDm7pTmSF9ViEsItlvsrBTsNkz0MOXMchzOwCQw="}}</script>
+<script src="/js/third-party/math/mathjax.js" defer></script>
+
+
+
+  <noscript>
+    <link rel="stylesheet" href="/css/noscript.css">
+  </noscript>
+<!-- hexo injector head_end start -->
+<style id="blog-post-nav">
+  .post-nav .post-nav-item { min-width: 0; }
+  .post-nav .post-nav-item a[rel="prev"],
+  .post-nav .post-nav-item a[rel="next"] {
+    display: grid;
+    align-items: center;
+    column-gap: .45em;
+    overflow-wrap: anywhere;
+  }
+  .post-nav .post-nav-item a[rel="prev"] {
+    grid-template-columns: 1em minmax(0, 1fr);
+  }
+  .post-nav .post-nav-item a[rel="next"] {
+    grid-template-columns: minmax(0, 1fr) 1em;
+  }
+  .post-nav .post-nav-item a > i.fa {
+    margin-inline: 0;
+    justify-self: center;
+  }
+  @media (max-width: 480px) {
+    .post-nav { gap: 12px; }
+  }
+</style>
+<!-- hexo injector head_end end --></head>
+
+<body itemscope itemtype="http://schema.org/WebPage" class="use-motion">
+  <div class="headband"></div>
+
+  <main class="main">
+    <div class="column">
+      <header class="header" itemscope itemtype="http://schema.org/WPHeader"><div class="site-brand-container">
+  <div class="site-nav-search popup-trigger" aria-label="Search" role="button">
+  </div>
+
+  <div class="site-meta">
+
+    <a href="/" class="brand" rel="start">
+      <i class="logo-line"></i>
+      <p class="site-title">Spark</p>
+      <i class="logo-line"></i>
+    </a>
+      <p class="site-subtitle" itemprop="description">记录、思考与探索</p>
+  </div>
+
+  <div class="site-nav-toggle" aria-label="Toggle navigation bar" role="button">
+      <i class="fa fa-ellipsis fa-fw fa-lg"></i>
+  </div>
+</div>
+
+
+
+<nav class="site-nav">
+  <ul class="main-menu menu"><li class="menu-item menu-item-home"><a href="/" rel="section"><i class="fa fa-home fa-fw"></i>Home</a></li><li class="menu-item menu-item-archives"><a href="/archives/" rel="section"><i class="fa fa-archive fa-fw"></i>Archives</a></li><li class="menu-item menu-item-categories"><a href="/categories/" rel="section"><i class="fa fa-th fa-fw"></i>Categories</a></li>
+  </ul>
+</nav>
+
+
+
+
+</header>
+        
+  
+  <aside class="sidebar">
+
+    <div class="sidebar-inner sidebar-nav-active sidebar-toc-active">
+      <ul class="sidebar-nav">
+        <li class="sidebar-nav-toc">
+          Table of Contents
+        </li>
+        <li class="sidebar-nav-overview">
+          Overview
+        </li>
+      </ul>
+
+      <div class="sidebar-panel-container">
+        <!--noindex-->
+        <div class="post-toc-wrap sidebar-panel">
+            <div class="post-toc animated"><ol class="nav"><li class="nav-item nav-level-2"><a class="nav-link" href="#%E4%B8%80%E3%80%81%E5%8F%8C%E5%B1%82%E6%84%9F%E7%9F%A5%E6%9C%BA%EF%BC%9A%E5%89%8D%E5%90%91%E4%BC%A0%E6%92%AD"><span class="nav-number">1.</span> <span class="nav-text">一、双层感知机：前向传播</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E4%BA%8C%E3%80%81%E6%A8%A1%E5%9E%8B%E5%A6%82%E4%BD%95%E5%AD%A6%E4%B9%A0%EF%BC%9A%E5%8F%8D%E5%90%91%E4%BC%A0%E6%92%AD%E4%B8%8E-SGD"><span class="nav-number">2.</span> <span class="nav-text">二、模型如何学习：反向传播与 SGD</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#%E5%8F%8D%E5%90%91%E4%BC%A0%E6%92%AD%E4%B8%8E%E6%A2%AF%E5%BA%A6%E4%B8%8B%E9%99%8D"><span class="nav-number">2.1.</span> <span class="nav-text">反向传播与梯度下降</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#%E4%B8%80%E4%B8%AA%E6%89%8B%E7%AE%97%E5%B0%8F%E4%BE%8B%EF%BC%9A%E9%94%99%E8%AF%AF%E9%A2%84%E6%B5%8B%E5%A6%82%E4%BD%95%E6%94%B9%E5%8A%A8%E6%9D%83%E9%87%8D"><span class="nav-number">2.2.</span> <span class="nav-text">一个手算小例：错误预测如何改动权重</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#%E9%9A%8F%E6%9C%BA%E6%A2%AF%E5%BA%A6%E4%B8%8B%E9%99%8D%EF%BC%88SGD%EF%BC%89"><span class="nav-number">2.3.</span> <span class="nav-text">随机梯度下降（SGD）</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E4%B8%89%E3%80%81%E7%82%BC%E4%B8%B9%E5%9F%BA%E7%A1%80%E4%BB%B6%EF%BC%9A%E6%BF%80%E6%B4%BB%E3%80%81%E6%8D%9F%E5%A4%B1%E4%B8%8E%E4%BC%98%E5%8C%96%E5%99%A8"><span class="nav-number">3.</span> <span class="nav-text">三、炼丹基础件：激活、损失与优化器</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#%E6%BF%80%E6%B4%BB%E5%87%BD%E6%95%B0%E4%B8%8E%E5%B8%A6%E6%B8%A9%E5%BA%A6%E7%9A%84-Softmax"><span class="nav-number">3.1.</span> <span class="nav-text">激活函数与带温度的 Softmax</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#%E6%8D%9F%E5%A4%B1%E5%87%BD%E6%95%B0%E4%B8%8E%E4%BC%98%E5%8C%96%E5%99%A8"><span class="nav-number">3.2.</span> <span class="nav-text">损失函数与优化器</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#MNIST-%E5%AE%9E%E6%B5%8B%E5%AF%B9%E6%AF%94"><span class="nav-number">3.3.</span> <span class="nav-text">MNIST 实测对比</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E5%9B%9B%E3%80%81%E7%9C%8B%E8%A7%81%E7%A9%BA%E9%97%B4%E4%B8%8E%E7%AA%81%E7%A0%B4%E6%B7%B1%E5%BA%A6%EF%BC%9ACNN-%E4%B8%8E-ResNet"><span class="nav-number">4.</span> <span class="nav-text">四、看见空间与突破深度：CNN 与 ResNet</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#%E5%8D%B7%E7%A7%AF%E7%A5%9E%E7%BB%8F%E7%BD%91%E7%BB%9C%EF%BC%88CNN%EF%BC%89"><span class="nav-number">4.1.</span> <span class="nav-text">卷积神经网络（CNN）</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#%E6%AE%8B%E5%B7%AE%E7%BD%91%E7%BB%9C%EF%BC%88ResNet%EF%BC%89"><span class="nav-number">4.2.</span> <span class="nav-text">残差网络（ResNet）</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E4%BA%94%E3%80%81%E8%AE%B0%E4%BD%8F%E8%BF%87%E5%8E%BB%EF%BC%9A%E5%BE%AA%E7%8E%AF%E7%A5%9E%E7%BB%8F%E7%BD%91%E7%BB%9C%EF%BC%88RNN%EF%BC%89"><span class="nav-number">5.</span> <span class="nav-text">五、记住过去：循环神经网络（RNN）</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E5%85%AD%E3%80%81%E5%85%A8%E5%B1%80%E4%BA%A4%E4%BA%92%EF%BC%9ATransformer"><span class="nav-number">6.</span> <span class="nav-text">六、全局交互：Transformer</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#%E8%87%AA%E6%B3%A8%E6%84%8F%E5%8A%9B%E3%80%81%E5%A4%9A%E5%A4%B4%E4%B8%8E%E4%BA%A4%E5%8F%89%E6%B3%A8%E6%84%8F%E5%8A%9B"><span class="nav-number">6.1.</span> <span class="nav-text">自注意力、多头与交叉注意力</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#%E5%BD%92%E4%B8%80%E5%8C%96%E3%80%81%E4%BD%8D%E7%BD%AE%E7%BC%96%E7%A0%81%E4%B8%8E%E8%AE%AD%E7%BB%83-%E6%8E%A8%E7%90%86%E6%96%B9%E5%BC%8F"><span class="nav-number">6.2.</span> <span class="nav-text">归一化、位置编码与训练&#x2F;推理方式</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E4%B8%83%E3%80%81%E7%8E%B0%E4%BB%A3-Decoder-only-LLM-%E7%9A%84%E6%BC%94%E8%BF%9B"><span class="nav-number">7.</span> <span class="nav-text">七、现代 Decoder-only LLM 的演进</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#appendices"><span class="nav-number">8.</span> <span class="nav-text">附录</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#1-%E5%B8%B8%E7%94%A8%E6%BF%80%E6%B4%BB%E5%87%BD%E6%95%B0"><span class="nav-number">8.1.</span> <span class="nav-text">1. 常用激活函数</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#2-%E6%8D%9F%E5%A4%B1%E5%87%BD%E6%95%B0%EF%BC%9A%E8%87%AA%E4%BF%A1%E6%81%AF%E3%80%81%E4%BF%A1%E6%81%AF%E7%86%B5%E3%80%81CE-%E4%B8%8E-KL-%E6%95%A3%E5%BA%A6"><span class="nav-number">8.2.</span> <span class="nav-text">2. 损失函数：自信息、信息熵、CE 与 KL 散度</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#3-%E5%B8%B8%E7%94%A8%E4%BC%98%E5%8C%96%E5%99%A8%E6%BC%94%E8%BF%9B"><span class="nav-number">8.3.</span> <span class="nav-text">3. 常用优化器演进</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#4-%E5%BD%92%E4%B8%80%E5%8C%96%E5%85%AC%E5%BC%8F%E4%B8%8E-Pre-Post-Norm-%E5%AF%B9%E6%AF%94"><span class="nav-number">8.4.</span> <span class="nav-text">4. 归一化公式与 Pre &#x2F; Post-Norm 对比</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#1-%E5%8E%9F%E7%89%88%E6%AD%A3%E5%BC%A6%E7%BB%9D%E5%AF%B9%E4%BD%8D%E7%BD%AE%E7%BC%96%E7%A0%81%E7%9A%84%E7%9B%B8%E5%AF%B9%E4%BD%8D%E7%A7%BB%E6%80%A7%E8%B4%A8"><span class="nav-number">8.5.</span> <span class="nav-text">1. 原版正弦绝对位置编码的相对位移性质</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#2-%E6%97%8B%E8%BD%AC%E4%BD%8D%E7%BD%AE%E7%BC%96%E7%A0%81%EF%BC%88RoPE%EF%BC%89%E7%9A%84%E7%9F%A9%E9%98%B5%E5%BD%A2%E5%BC%8F%E4%B8%8E%E8%BE%B9%E7%95%8C"><span class="nav-number">8.6.</span> <span class="nav-text">2. 旋转位置编码（RoPE）的矩阵形式与边界</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#1-%E5%B8%B8%E8%A7%81%E8%A7%A3%E7%A0%81%E9%87%87%E6%A0%B7%E7%AD%96%E7%95%A5"><span class="nav-number">8.7.</span> <span class="nav-text">1. 常见解码采样策略</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#2-%E4%B8%BA%E4%BB%80%E4%B9%88%E8%AE%BE%E6%88%90-temperature-0%EF%BC%8C%E5%A4%A7%E6%A8%A1%E5%9E%8B%E8%BE%93%E5%87%BA%E4%BB%8D%E5%8F%AF%E8%83%BD%E4%B8%8D%E5%90%8C%EF%BC%9F"><span class="nav-number">8.8.</span> <span class="nav-text">2. 为什么设成 temperature &#x3D; 0，大模型输出仍可能不同？</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#1-Causal-Mask-%E4%B8%8E%E6%B3%A8%E6%84%8F%E5%8A%9B%E7%9F%A9%E9%98%B5%E7%9A%84%E7%A7%A9%EF%BC%88%E5%8F%82%E8%80%83-kexue-fm-%E4%B8%8E%E7%9B%B8%E5%85%B3%E7%A0%94%E7%A9%B6%EF%BC%89"><span class="nav-number">8.9.</span> <span class="nav-text">1. Causal Mask 与注意力矩阵的秩（参考 kexue.fm 与相关研究）</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#2-GQA-%E4%B8%8E-MLA-%E7%9A%84%E6%98%BE%E5%AD%98%E5%8E%8B%E7%BC%A9%E4%B8%8E%E8%AE%A1%E7%AE%97%E5%A4%8D%E6%9D%82%E5%BA%A6"><span class="nav-number">8.10.</span> <span class="nav-text">2. GQA 与 MLA 的显存压缩与计算复杂度</span></a></li></ol></li></ol></div>
+        </div>
+        <!--/noindex-->
+
+        <div class="site-overview-wrap sidebar-panel">
+          <div class="site-author animated" itemprop="author" itemscope itemtype="http://schema.org/Person">
+  <p class="site-author-name" itemprop="name">ch1seb2ger</p>
+  <div class="site-description" itemprop="description">一个用来记录想法的小地方</div>
+</div>
+<div class="site-state-wrap animated">
+  <nav class="site-state">
+      <div class="site-state-item site-state-posts">
+        <a href="/archives/">
+          <span class="site-state-item-count">3</span>
+          <span class="site-state-item-name">posts</span>
+        </a>
+      </div>
+      <div class="site-state-item site-state-categories">
+          <a href="/categories/">
+        <span class="site-state-item-count">3</span>
+        <span class="site-state-item-name">categories</span></a>
+      </div>
+  </nav>
+</div>
+
+        </div>
+      </div>
+    </div>
+
+    
+  </aside>
+
+
+    </div>
+
+    <div class="main-inner post posts-expand">
+
+
+  
+
+
+<div class="post-block">
+  
+  
+
+  <article itemscope itemtype="http://schema.org/Article" class="post-content" lang="en">
+    <link itemprop="mainEntityOfPage" href="https://ch1seb2ger.github.io/2026/12/08/from-weighted-sums-to-attention/">
+
+    <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
+      <meta itemprop="image" content="/images/avatar.gif">
+      <meta itemprop="name" content="ch1seb2ger">
+    </span>
+
+    <span hidden itemprop="publisher" itemscope itemtype="http://schema.org/Organization">
+      <meta itemprop="name" content="Spark">
+      <meta itemprop="description" content="一个用来记录想法的小地方">
+    </span>
+
+    <span hidden itemprop="post" itemscope itemtype="http://schema.org/CreativeWork">
+      <meta itemprop="name" content="从加权求和到注意力：神经网络如何学习 | Spark">
+      <meta itemprop="description" content="">
+    </span>
+      <header class="post-header">
+        <h1 class="post-title" itemprop="name headline">
+          从加权求和到注意力：神经网络如何学习
+        </h1>
+
+        <div class="post-meta-container">
+          <div class="post-meta">
+    <span class="post-meta-item">
+      <span class="post-meta-item-icon">
+        <i class="far fa-calendar"></i>
+      </span>
+      <span class="post-meta-item-text">Posted on</span>
+      
+
+      <time title="Created: 2026-12-08 16:31:34 / Modified: 16:34:46" itemprop="dateCreated datePublished" datetime="2026-12-08T16:31:34+08:00">2026-12-08</time>
+    </span>
+    <span class="post-meta-item">
+      <span class="post-meta-item-icon">
+        <i class="far fa-folder"></i>
+      </span>
+      <span class="post-meta-item-text">In</span>
+        <span itemprop="about" itemscope itemtype="http://schema.org/Thing">
+          <a href="/categories/%E7%82%BC%E4%B8%B9%E5%AD%A6/" itemprop="url" rel="index"><span itemprop="name">炼丹学</span></a>
+        </span>
+    </span>
+
+  
+</div>
+
+        </div>
+      </header>
+
+    
+    
+    
+    <div class="post-body" itemprop="articleBody"><blockquote>
+<p>从静态加权求和到动态注意力：速通感知机、CNN、ResNet、RNN 与现代 Transformer。</p>
+</blockquote>
+<p>神经网络本质上是一个可学习的函数：对输入各元素做<strong>加权求和</strong>，再经过<strong>非线性变换</strong>，层层映射得到输出；决定能力的权重全由训练习得。</p>
+<span id="more"></span>
+
+<p>数据与权重靠两种基础容器承载：</p>
+<ul>
+<li><strong>矩阵（Matrix）</strong>：二维数表，对应线性变换（如将 \(d\) 维向量映射到 \(h\) 维）。</li>
+<li><strong>张量（Tensor）</strong>：任意维度的多维数组——标量 0 维、向量 1 维、矩阵 2 维、RGB 图像 3 维 \([C, H, W]\)；框架中的张量会追踪计算图，从而<strong>自动求梯度</strong>。</li>
+</ul>
+<hr>
+<h2 id="一、双层感知机：前向传播"><a href="#一、双层感知机：前向传播" class="headerlink" title="一、双层感知机：前向传播"></a>一、双层感知机：前向传播</h2><p>最基础的神经网络是<strong>双层感知机（MLP）</strong>：输入一个固定维度向量，输出一个固定维度向量，由两个二维权重矩阵（附带偏置）和非线性激活函数组成。</p>
+<p>以手写数字识别（MNIST）为例：一张 \(28 \times 28\) 的灰度图先展平为 784 维向量 \(x\)，目标判断它属于 <code>0–9</code> 哪一类：</p>
+
+\[
+x_{[1,784]} \xrightarrow{\times W_{1[784,128]} + b_1} z_{1[1,128]} \xrightarrow{\sigma(\cdot)} h_{[1,128]} \xrightarrow{\times W_{2[128,10]} + b_2} z_{2[1,10]}\;(\text{logits}) \longrightarrow \mathcal{L}_{[1]}
+\]
+
+
+<p><img src="/images/alchemy/from-weighted-sums-to-attention/mlp-forward.svg" alt="双层感知机前向传播与形状流"></p>
+<p align="center" style="font-size: 0.85em; color: #6B7280; margin-top: -0.6em;">图 1：双层感知机的前向形状流、logits 与两条常见损失路径及反向传播闭环</p>
+
+<p>从输入一路算到损失即<strong>前向传播</strong>：</p>
+<ol>
+<li><strong>隐藏层</strong>：\(z_1 = x W_1 + b_1\)，再逐元素过激活函数得到 \(h = \sigma(z_1)\)。没有非线性激活，两层矩阵相乘会塌缩成单层线性变换。</li>
+<li><strong>输出层（logits）</strong>：\(z_2 = h W_2 + b_2\)，产出 10 个未归一化的原始实数打分（<strong>logits</strong>），它本身还不是概率。</li>
+<li><strong>计算损失</strong>：整条 10 维向量 \(z_2\) 共同参与误差计算，常见两条路径——入门演示可先对 \(z_2\) 套一层值域 \((0, 1)\) 的 <strong>Sigmoid</strong>，再用**均方误差（MSE）**比对 One-hot 标签；分类实战则通常把原始 <code>logits</code> 直接送入 <code>CrossEntropyLoss</code>（如 PyTorch 的实现内部会完成 Log-Softmax，无需提前手动套 Softmax）。</li>
+</ol>
+<hr>
+<h2 id="二、模型如何学习：反向传播与-SGD"><a href="#二、模型如何学习：反向传播与-SGD" class="headerlink" title="二、模型如何学习：反向传播与 SGD"></a>二、模型如何学习：反向传播与 SGD</h2><blockquote>
+<p>算出了误差（Loss），怎么把十几万个权重调准？靠两步接力：<strong>反向传播算方向，梯度下降迈步子</strong>。</p>
+</blockquote>
+<h3 id="反向传播与梯度下降"><a href="#反向传播与梯度下降" class="headerlink" title="反向传播与梯度下降"></a>反向传播与梯度下降</h3><p>预测出错时，<strong>没有一个参数是无辜的</strong>，只是对误差的贡献大小与方向不同。依靠微积分<strong>链式法则</strong>与矩阵求导，从标量 Loss 倒推求出每个权重的梯度 \(\nabla_\theta \mathcal{L}\)；反向传播只“算账”不改权重，<strong>梯度下降</strong>才沿梯度反方向迈出实质一步：</p>
+
+\[
+\theta \leftarrow \theta - \eta \nabla_\theta \mathcal{L}
+\]
+
+
+<p>学习率 \(\eta\) 决定步长：太小收敛慢，太大容易越过谷底震荡。</p>
+<h3 id="一个手算小例：错误预测如何改动权重"><a href="#一个手算小例：错误预测如何改动权重" class="headerlink" title="一个手算小例：错误预测如何改动权重"></a>一个手算小例：错误预测如何改动权重</h3><p>把百万参数缩到最简单的单权重情形，看清学习究竟是怎么发生的：设当前权重 \(w = 0.5\)，输入 \(x = 2\)，模型输出 \(\hat{y} = w x = 1.0\)，而真实目标为 \(y = 3.0\)。取平方误差 \(\mathcal{L} = \frac{1}{2}(\hat{y} - y)^2\)，当前损失为 \(\frac{1}{2}(1.0 - 3.0)^2 = 2.0\)。</p>
+<ol>
+<li><strong>反向传播算梯度（链式法则）</strong>：</li>
+</ol>
+
+\[
+\frac{\partial \mathcal{L}}{\partial w} = \frac{\partial \mathcal{L}}{\partial \hat{y}} \cdot \frac{\partial \hat{y}}{\partial w} = (\hat{y} - y) \cdot x = (1.0 - 3.0) \times 2 = -4.0
+\]
+
+
+<p>梯度为负，说明“增大 \(w\) 会让误差下降”。</p>
+<ol start="2">
+<li><strong>梯度下降改权重</strong>（设学习率 \(\eta = 0.1\)）：</li>
+</ol>
+
+\[
+w_{\text{new}} = 0.5 - 0.1 \times (-4.0) = 0.9
+\]
+
+
+<ol start="3">
+<li><strong>立即验证</strong>：更新后新预测 \(\hat{y}_{\text{new}} = 0.9 \times 2 = 1.8\)，损失从 \(2.0\) 骤降至 \(\frac{1}{2}(1.8 - 3.0)^2 = 0.72\)。深度神经网络的训练，本质就是用自动求导把这一小步同时放大到每一层矩阵的每个元素上。</li>
+</ol>
+<h3 id="随机梯度下降（SGD）"><a href="#随机梯度下降（SGD）" class="headerlink" title="随机梯度下降（SGD）"></a>随机梯度下降（SGD）</h3><p>在“参数—损失地形图”上，全量梯度下降每步需遍历全部样本才更新一次；实践中通常每次随机抽取一个小批次（Mini-batch）做前向与更新，兼顾硬件吞吐与单轮参数更新频率。</p>
+<p>在适当随机抽样下，小批次梯度可视为<strong>带噪声的全量梯度无偏估计</strong>。这种随机抖动会影响优化轨迹最终落入哪个解盆地，常被观察到有助于跳出不良局部点，但需注意**“极小值平坦”并不在理论上保证泛化更好**（详见<a href="#appendix-a">附录 A</a>）。</p>
+<hr>
+<h2 id="三、炼丹基础件：激活、损失与优化器"><a href="#三、炼丹基础件：激活、损失与优化器" class="headerlink" title="三、炼丹基础件：激活、损失与优化器"></a>三、炼丹基础件：激活、损失与优化器</h2><p>真实训练中，只换掉激活函数、损失函数和优化器“三件套”，不改网络层数就能让效果明显改观。</p>
+<h3 id="激活函数与带温度的-Softmax"><a href="#激活函数与带温度的-Softmax" class="headerlink" title="激活函数与带温度的 Softmax"></a>激活函数与带温度的 Softmax</h3><p><img src="/images/alchemy/from-weighted-sums-to-attention/activations.svg" alt="常用激活函数曲线"></p>
+<p align="center" style="font-size: 0.85em; color: #6B7280; margin-top: -0.6em;">图 2：传统有界激活（Sigmoid / Tanh）与现代主流激活（ReLU / GELU / SiLU）</p>
+
+<table>
+<thead>
+<tr>
+<th align="left">激活函数</th>
+<th align="left">核心特点与定位</th>
+</tr>
+</thead>
+<tbody><tr>
+<td align="left"><strong>Sigmoid &#x2F; Tanh</strong></td>
+<td align="left">输出压在 \((0, 1)\) 或 \((-1, 1)\)，两端平坦导数趋近 0，深层易梯度消失</td>
+</tr>
+<tr>
+<td align="left"><strong>ReLU</strong></td>
+<td align="left">\(\max(0, x)\)，正区导数恒 1 且计算极快，是深度网络转折点；负区恒 0 易出现失活神经元</td>
+</tr>
+<tr>
+<td align="left"><strong>GELU &#x2F; SiLU</strong></td>
+<td align="left">现代 Transformer &#x2F; LLM 常见选择，在 0 附近平滑过渡并保留负区微弱梯度</td>
+</tr>
+<tr>
+<td align="left"><strong>Softmax</strong></td>
+<td align="left">把任意实数打分 \(z\) 归一化为和为 1 的概率分布</td>
+</tr>
+</tbody></table>
+<p align="center" style="font-size: 0.85em; color: #6B7280; margin-top: -0.6em;">表 1：常用激活函数的核心特性与演进定位</p>
+
+<p>用于生成与采样时，常给 Softmax 引入<strong>温度参数 \(T > 0\)</strong>：</p>
+
+\[
+P_i = \frac{\exp(z_i / T)}{\sum_j \exp(z_j / T)}
+\]
+
+
+\(T < 1\) 锐化分布更保守，\(T > 1\) 拉平分差更发散。**当最大 logit 唯一时**，\(T \to 0^+\) 才收敛到单点 \(\arg\max\)（若并列最高，数学极限是在并列项上均匀分布，而具体代码则按贪心破平规则选其一）。工程上大模型设 \(T = 0\) 仍可能出现两次输出不同，原因之一是**浮点加法不满足结合律**叠加服务端**动态拼批**改变了 GPU 归约顺序，微小 logits 抖动在自回归中被步步放大（详见[附录 G](#appendix-g)）。
+
+<p><img src="/images/alchemy/from-weighted-sums-to-attention/softmax-temperature.svg" alt="带温度 T 的 Softmax 概率重塑"></p>
+<p align="center" style="font-size: 0.85em; color: #6B7280; margin-top: -0.6em;">图 3：MNIST 测试集 #18 真实 Logits 在不同温度 T 下的 Softmax 概率重塑</p>
+
+<h3 id="损失函数与优化器"><a href="#损失函数与优化器" class="headerlink" title="损失函数与优化器"></a>损失函数与优化器</h3><ul>
+<li><strong>损失函数</strong>：回归常用 <strong>MSE</strong>（惩罚大离群误差）与 <strong>L1</strong>（对异常值更稳健）；分类核心是<strong>交叉熵（CE）</strong>——单个事件以概率 \(p\) 发生的“惊异度”叫<strong>自信息</strong> \(-\log p\)，信息熵是自信息的期望，而交叉熵衡量用预测分布 \(Q\) 去拟合真实分布 \(P\) 的平均代价。<strong>KL 散度</strong>与交叉熵只差一个数据自身的固定熵 \(H(P)\)：</li>
+</ul>
+
+\[
+D_{\text{KL}}(P \| Q) = H(P, Q) - H(P)
+\]
+
+
+<ul>
+<li><strong>优化器</strong>：从 <strong>SGD（+动量）</strong>，演进到按历史梯度幅值自适应缩放的 <strong>RMSProp</strong>，再到融合动量、自适应步长与<strong>解耦权重衰减</strong>的主力 <strong>AdamW</strong>，以及近年来面向二维权重矩阵做正交化更新的 <strong>Muon</strong>（完整公式与实验背景见<a href="#appendix-b">附录 B</a>）。</li>
+</ul>
+<h3 id="MNIST-实测对比"><a href="#MNIST-实测对比" class="headerlink" title="MNIST 实测对比"></a>MNIST 实测对比</h3><p>本地 PyTorch 用同样 101,770 参数的双层 MLP 实训 10 轮：<code>Sigmoid + MSE + SGD</code> 测试准确率 <strong>88.04%</strong>；零增参换成 <code>ReLU + 交叉熵 + AdamW</code> 后首轮即达 93.80%，最终 <strong>97.86%</strong>；而下节的两层 \(3\times 3\) CNN 仅用 <strong>20,490 参数（1&#x2F;5）</strong> 便达到 <strong>98.90%</strong> 峰值。</p>
+<p><img src="/images/alchemy/from-weighted-sums-to-attention/mnist-training.svg" alt="MNIST 实测对比"></p>
+<p align="center" style="font-size: 0.85em; color: #6B7280; margin-top: -0.6em;">图 4：三组模型在 MNIST 上 10 轮本地实训的准确率曲线与参数效率对比</p>
+
+<hr>
+<h2 id="四、看见空间与突破深度：CNN-与-ResNet"><a href="#四、看见空间与突破深度：CNN-与-ResNet" class="headerlink" title="四、看见空间与突破深度：CNN 与 ResNet"></a>四、看见空间与突破深度：CNN 与 ResNet</h2><h3 id="卷积神经网络（CNN）"><a href="#卷积神经网络（CNN）" class="headerlink" title="卷积神经网络（CNN）"></a>卷积神经网络（CNN）</h3><p>MLP 把 \([C, H, W]\) 图像拉成一维会打散空间邻域关系。CNN 改用固定卷积核 \([C, k, k]\) 滑动加权求和（注：PyTorch 的 <code>Conv2d</code> 严格计算的是不翻转核的<strong>互相关</strong>），扫完整图产出 1 张特征图，多核即多通道。现代视觉偏爱堆叠 <strong>\(3\times 3\) 小核</strong>（参数少、感受野等效大核且多嵌非线性）；配步幅 <code>stride</code>、扩大视野的<strong>空洞卷积</strong>或升采样的<strong>转置卷积</strong>，并常用 <strong>Dropout</strong> 随机置零防过拟合。</p>
+<p>GPU 更擅长高密度矩阵乘而非嵌套滑动循环。经典做法 <strong>im2col</strong> 将每个窗口覆盖的像素拉平为行、卷积核排成列，把滑动卷积变成<strong>一次大规模矩阵乘法（GEMM）</strong>。</p>
+<p><img src="/images/alchemy/from-weighted-sums-to-attention/cnn-im2col.svg" alt="im2col 将滑动卷积转为矩阵乘法"></p>
+<p align="center" style="font-size: 0.85em; color: #6B7280; margin-top: -0.6em;">图 5：im2col 将三通道 RGB 滑动窗口与卷积核重排为单次矩阵乘法</p>
+
+<p>现代库改用 Implicit GEMM 与 Winograd 避开显存拷贝；按<strong>傅里叶卷积定理</strong>，空域卷积也可转为频域逐点乘再逆变换（复现互相关需处理核方向&#x2F;共轭与零填充），但需卷积核足够大才具效率优势（详见<a href="#appendix-c">附录 C</a>）。</p>
+<h3 id="残差网络（ResNet）"><a href="#残差网络（ResNet）" class="headerlink" title="残差网络（ResNet）"></a>残差网络（ResNet）</h3><p>简单堆深网络会撞上反向传播的<strong>梯度连乘困境</strong>：每层放大到 1.2 倍，50 层后暴涨到 \(1.2^{50} \approx 9100\)（<strong>梯度爆炸</strong>）；缩到 0.8 倍，50 层后只剩 \(0.8^{50} \approx 1.4 \times 10^{-5}\)（<strong>梯度消失</strong>），浅层几乎学不到东西。</p>
+<p>ResNet 给每两层卷积加了一条输入直连输出的“高速路”：</p>
+
+\[
+x_{l+1} = x_l + f(x_l)
+\]
+
+
+<p>每一层只需学习对输入的<strong>增量修改</strong>；反传求导时多出恒定的“\(+1\)”，梯度可沿恒等分支直达浅层。堆叠 \(L\) 个残差块等价于隐式组合了 <strong>\(2^L\) 条不同深度的通路</strong>，从此网络突破上百层仍能稳定训练。</p>
+<p><img src="/images/alchemy/from-weighted-sums-to-attention/resnet-block.svg" alt="普通深层网络 vs ResNet 残差块"></p>
+<p align="center" style="font-size: 0.85em; color: #6B7280; margin-top: -0.6em;">图 6：普通深层网络的梯度连乘退化（左）与 ResNet 恒等直连高速路（右）</p>
+
+<hr>
+<h2 id="五、记住过去：循环神经网络（RNN）"><a href="#五、记住过去：循环神经网络（RNN）" class="headerlink" title="五、记住过去：循环神经网络（RNN）"></a>五、记住过去：循环神经网络（RNN）</h2><p>当输入变成文本、语音这类<strong>序列数据</strong>，当前词强依赖前文，模型必须具备“记忆”。<strong>RNN</strong> 引入随时间传递的隐状态 \(h_t = \tanh(W_x x_t + W_h h_{t-1} + b)\)：每读入新词 \(x_t\)，都与上一时刻记忆 \(h_{t-1}\) 融合更新。</p>
+<p>但原始 RNN 沿时间步展开同样面临连乘梯度消失，句子一长就“读到后面忘前面”。<strong>LSTM</strong> 与 <strong>GRU</strong> 引入<strong>遗忘门、输入&#x2F;更新门与重置门</strong>，让网络学会动态决定旧记忆的留存与抛弃，大幅缓解长程遗忘。</p>
+<p><img src="/images/alchemy/from-weighted-sums-to-attention/rnn-lstm-gru.svg" alt="RNN、LSTM 与 GRU 结构演进"></p>
+<p align="center" style="font-size: 0.85em; color: #6B7280; margin-top: -0.6em;">图 7：RNN、LSTM 与 GRU 内部门控拓扑对比及串行计算瓶颈</p>
+
+<blockquote>
+<p>然而循环结构有个难以绕开的硬伤：<strong>第 \(t\) 步必须死等第 \(t-1\) 步算完</strong>，无法沿序列并行吃满 GPU 算力——这直接催生了彻底抛弃循环的 Transformer。</p>
+</blockquote>
+<hr>
+<h2 id="六、全局交互：Transformer"><a href="#六、全局交互：Transformer" class="headerlink" title="六、全局交互：Transformer"></a>六、全局交互：Transformer</h2><p>狭义的 Transformer 指 2017 年 <em>Attention Is All You Need</em> 提出的翻译架构；广义上，凡是以**注意力机制 + 前馈网络（FFN）**为核心模块的模型都归于此类，当今大语言模型（LLM）皆站在它的肩膀上。</p>
+<p><img src="/images/alchemy/from-weighted-sums-to-attention/transformer-arch.svg" alt="Transformer：Encoder–Decoder vs Decoder-only"></p>
+<p align="center" style="font-size: 0.85em; color: #6B7280; margin-top: -0.6em;">图 8：2017 原版 Encoder–Decoder 架构（左）与典型现代 Decoder-only 示例（右）</p>
+
+<p>原版由<strong>双词嵌入（Embedding）</strong>、<strong>Encoder</strong>、<strong>Decoder</strong> 与 <strong>LM Head</strong> 组成。文本先经 <strong>Tokenizer</strong>（常见如按频次迭代合并子词的 <strong>BPE</strong>，见<a href="#appendix-d">附录 D</a>）切成整数 ID，再查表变成连续词向量矩阵 \(X \in \mathbb{R}^{L \times D}\)（\(L\) 为序列长度，\(D\) 为向量维度）。</p>
+<h3 id="自注意力、多头与交叉注意力"><a href="#自注意力、多头与交叉注意力" class="headerlink" title="自注意力、多头与交叉注意力"></a>自注意力、多头与交叉注意力</h3><p>**自注意力（Self-Attention）**让每个词一步到位地与包括自己在内的所有词建立关联。输入 \(X\) 经三个投影矩阵得 \(Q = XW_Q\)、\(K = XW_K\)、\(V = XW_V\)，无掩码的标准形式为：</p>
+
+\[
+O = \text{softmax}\!\left(\frac{QK^T}{\sqrt{d_k}}\right) V
+\]
+
+
+<p>而在自回归生成场景中，推理时未来的词尚未生成、模型只能依赖前文；但训练时为了 GPU 并行，整句会一次性送入模型、同时用位置 \(i\) 预测第 \(i+1\) 个词——若不加遮挡，自注意力会让位置 \(i\) 直接“偷看”到输入里的第 \(i+1\) 个词（也就是它本该预测的标准答案），模型只需学会“抄答案”就能把训练损失压得很低，真到推理时却无词可抄而彻底失效。因此（不同于全局可见的双向 Encoder），需先在缩放分数上加<strong>因果掩码矩阵 \(M\)</strong>（上三角未来位置为 \(-\infty\)、其余为 \(0\)），再逐行做 Softmax 使未来位置的注意力权重变为 <strong>\(0\)</strong>，即 \(A = \text{softmax}(QK^T/\sqrt{d_k} + M)\)（如图 9 所示）。</p>
+<p><img src="/images/alchemy/from-weighted-sums-to-attention/self-attention.svg" alt="自注意力计算流"></p>
+<p align="center" style="font-size: 0.85em; color: #6B7280; margin-top: -0.6em;">图 9：带因果掩码的自注意力计算流（先加掩码 M，经逐行 Softmax 后未来权重归 0）</p>
+
+<ul>
+<li><strong>为何用点积</strong>：用向量点积度量相似度是一种高效直觉；2014 年 Bahdanau 等人的加法注意力效果并不逊色，点积胜在可直接写成大矩阵乘法，极度契合 GPU 并行。</li>
+<li><strong>\(QK^T\) 方阵与缩放</strong>：\(QK^T\) 为 \([L, L]\) 方阵，第 \(i\) 行是第 \(i\) 词对全部词的相关分。除以 \(\sqrt{d_k}\) 可在初始化假设下控制点积尺度（见<a href="#appendix-e">附录 E</a>），再<strong>逐行 Softmax</strong> 变成和为 1 的权重，加权汇聚 \(V_{[L, d_v]}\) 得融合输出 \(O\)。</li>
+<li><strong>多头注意力（MHA）</strong>：把 \(D\) 维切成 \(h\) 份 \([L, D/h]\) 并行计算，相当于多套“语法视角”同时捕捉指代与搭配，拼回 \([L, D]\) 后过 \(W_O\) 输出。</li>
+<li><strong>交叉注意力</strong>：\(Q\) 是“想查什么”，\(K, V\) 是“已有资料库”；Decoder 用目标语言 \(Q\) 检索 Encoder 编码的源语言 \(K, V\)。</li>
+</ul>
+<p><img src="/images/alchemy/from-weighted-sums-to-attention/multi-head-attention.svg" alt="多头注意力机制"></p>
+<p align="center" style="font-size: 0.85em; color: #6B7280; margin-top: -0.6em;">图 10：多头注意力并行拆分、各头独立聚焦与经 W_O 跨头融合的张量流</p>
+
+<h3 id="归一化、位置编码与训练-推理方式"><a href="#归一化、位置编码与训练-推理方式" class="headerlink" title="归一化、位置编码与训练&#x2F;推理方式"></a>归一化、位置编码与训练&#x2F;推理方式</h3><p>深层网络若不约束各层数值分布，激活值很容易飘移失控。主流归一化有三条演进路线：</p>
+<ul>
+<li><strong>BatchNorm（BN）</strong>：跨批次（Batch）对同一通道求均值方差，视觉 CNN 标配；但依赖批次大小，在变长文本与小 Batch 上统计量不稳。</li>
+<li><strong>LayerNorm（LN）</strong>：对单个 Token 内部全部特征维 \(D\) 独立减均值、除标准差，彻底摆脱 Batch 依赖，成为原版 Transformer 标配。</li>
+<li><strong>RMSNorm</strong>：在众多现代 LLM（如 Llama、Qwen、DeepSeek）中取代 LN——省去减均值与偏置项，只按均方根缩放 \(\frac{x}{\text{RMS}(x)}\odot\gamma\)，在多项大模型实验中表现出接近 LN 的效果并省去一次均值统计与访存开销。</li>
+</ul>
+<p>归一化放在残差的哪一侧同样关键：<strong>Post-Norm</strong>（原版）写为 \(\text{Norm}(x + F(x))\)，Norm 位于残差主干上，深层易梯度失衡、强依赖 Warmup；现代大模型多改用 <strong>Pre-Norm</strong>（\(x + F(\text{Norm}(x))\)），把归一化移入支路，保留纯粹的恒等残差主干直通浅层，深层更易稳定训练（公式详见<a href="#appendix-b">附录 B</a>）。</p>
+<p><img src="/images/alchemy/from-weighted-sums-to-attention/norm-and-prepost.svg" alt="归一化方式与 Post-Norm vs Pre-Norm"></p>
+<p align="center" style="font-size: 0.85em; color: #6B7280; margin-top: -0.6em;">图 11：BatchNorm / LayerNorm / RMSNorm 统计维度切片（左）与 Post-Norm / Pre-Norm 残差拓扑对比（右）</p>
+
+<p>无位置编码、无掩码的自注意力满足<strong>置换等变（Permutation Equivariant）</strong>——输入词序打乱，输出也会同步打乱，模型本身无法区分谁在前、谁在后，因此需要<strong>位置编码</strong>：</p>
+<ul>
+<li><strong>绝对位置编码（Sinusoidal PE）</strong>：2017 年原版用不同周期的正余弦函数为每个位置 \(pos\) 生成向量，低维高频分辨近邻、高维低频感知远距，<strong>直接加到输入词向量 \(X\) 上</strong>：</li>
+</ul>
+
+\[
+PE_{(pos, 2i)} = \sin\!\left(\frac{pos}{10000^{2i/d}}\right), \qquad PE_{(pos, 2i+1)} = \cos\!\left(\frac{pos}{10000^{2i/d}}\right)
+\]
+
+
+<ul>
+<li><strong>旋转位置编码（RoPE）</strong>：现代 LLM 广泛采用。它不往词向量做加法，而是把 \(Q, K\) 按两两维度配成二维平面，按位置 \(m\) 分别旋转角度 \(m\theta_i\)（类似多组快慢不同的时钟指针）。于是位置 \(m\) 的查询与位置 \(n\) 的键做内积时，<strong>其中的旋转项严格只依赖相对距离 \(n - m\)</strong>（最终分数仍取决于 \(q_m, k_n\) 本身）：</li>
+</ul>
+
+\[
+\langle R_m q_m,\, R_n k_n \rangle = q_m^T R_m^T R_n k_n = q_m^T R_{n-m} k_n
+\]
+
+
+<p>以绝对位置的实现注入相对位移，在特定假设下具有远程衰减上界；实际扩展超长上下文时，调大基频通常还需配合继续训练或分频插值策略（详见<a href="#appendix-f">附录 F</a>）。</p>
+<p><img src="/images/alchemy/from-weighted-sums-to-attention/positional-encoding-rope.svg" alt="Sinusoidal PE vs RoPE 实算可视化"></p>
+<p align="center" style="font-size: 0.85em; color: #6B7280; margin-top: -0.6em;">图 12：绝对正弦 PE 与 RoPE 的四组真实数值计算对比（d = 64）</p>
+
+<ul>
+<li><strong>推理（自回归生成）</strong>：从 <code>&lt;sos&gt;</code> 出发，Decoder 输出经 <strong>LM Head</strong> 得词表 logits，解码时经温度&#x2F;核采样选出下一词，拼回输入循环生成。</li>
+<li><strong>训练（高密度并行）</strong>：整句输入 \([0, L-1]\) 一次送入、目标右移对齐 \([1, L]\)，靠因果掩码屏蔽未来词以防“偷看答案”；单次前向同时训练 <code>0→1</code>、<code>01→2</code>、<code>012→3</code>……全部 \(L\) 个前缀预测，监督高密度且彻底并行。</li>
+</ul>
+<hr>
+<h2 id="七、现代-Decoder-only-LLM-的演进"><a href="#七、现代-Decoder-only-LLM-的演进" class="headerlink" title="七、现代 Decoder-only LLM 的演进"></a>七、现代 Decoder-only LLM 的演进</h2><p>当代大模型（GPT、Llama、Qwen、DeepSeek 等）大都收束到<strong>仅保留 Decoder</strong> 的极简堆叠，并在核心组件上完成四项关键演进：</p>
+<ol>
+<li><strong>Causal Mask 的结构性质</strong>：上三角屏蔽未来不只用于自回归。正如苏剑林在科学空间讨论的（<a target="_blank" rel="noopener" href="https://kexue.fm/archives/9529">kexue.fm&#x2F;archives&#x2F;9529</a>），包含自身且对角元素为正的下三角<strong>注意力权重矩阵 \(A\)</strong> 代数上必然满秩，同时打破了对称置换等变性、隐式引入了方向顺序（不过权重阵满秩不自动保证输出表征 \(AV\) 满秩，深层秩退化还与残差、FFN 共同作用，详见<a href="#appendix-h">附录 H</a>）。</li>
+<li><strong>KV Cache → GQA → MLA</strong>：推理时用 <strong>KV Cache</strong> 缓存历史 \(K, V\) 避免重算，长上下文显存吃紧催生了 <strong>GQA</strong>（多 \(Q\) 头分组共享 \(K, V\)）与 DeepSeek 的 <strong>MLA</strong>（同时缓存低秩潜在向量 \(c_t^{KV}\) 与解耦的 RoPE 键 \(k_t^R\)，大幅压缩显存）。需区分计算复杂度：**全注意力整段计算（如训练与 Prefill）**为 \(O(L^2)\)；启用 KV Cache 后，<strong>单步解码</strong>对已有上下文的注意力计算随当前长度线性增长。</li>
+</ol>
+<p><img src="/images/alchemy/from-weighted-sums-to-attention/kv-cache-gqa-mla.svg" alt="KV Cache 压缩：MHA → GQA → MLA"></p>
+<p align="center" style="font-size: 0.85em; color: #6B7280; margin-top: -0.6em;">图 13：MHA、GQA 与 MLA（含解耦 RoPE 键）的 KV Cache 组织与压缩对比</p>
+
+<ol start="3">
+<li><strong>SwiGLU 门控 FFN</strong>：把经典两层前馈 \(\text{ReLU}(xW_1)W_2\) 升级为门控结构 \(\text{SwiGLU}(x) = (\text{SiLU}(xW_1) \odot xW_3)W_2\)，在近似参数&#x2F;算力预算下常带来更强拟合能力。</li>
+<li><strong>Attention Sink 与滑动窗口</strong>：Softmax 强迫每行权重和为 1，模型常把多余注意力倾倒在首 Token 形成 <strong>Attention Sink</strong>；StreamingLLM 等方法结合<strong>滑动窗口注意力</strong>只保留首 Token 锚点与近期窗口，能以<strong>有界显存稳定流式生成超长文本</strong>，但这并非无损长记忆——滑出窗口之外的历史内容仍会丢失。</li>
+</ol>
+<hr>
+<blockquote>
+<p><strong>延伸阅读与推导附录</strong>：完整数学推导、组件公式速查与前沿机制拆解见独立文档 <a href="#appendices">#appendices</a>（含 <a href="#appendix-a">A. SGD 泛化</a> · <a href="#appendix-b">B. 激活&#x2F;损失&#x2F;优化器&#x2F;归一化</a> · <a href="#appendix-c">C. CNN 底层加速</a> · <a href="#appendix-d">D. BPE 示例</a> · <a href="#appendix-e">E. 缩放因子推导</a> · <a href="#appendix-f">F. RoPE 矩阵与外推</a> · <a href="#appendix-g">G. T&#x3D;0 非确定性</a> · <a href="#appendix-h">H. Causal Mask 与 MLA</a>）。</p>
+</blockquote>
+<hr>
+<h2 id="appendices">附录</h2>
+
+<details class="alchemy-appendix" id="appendix-a">
+<summary>附录 A：Mini-batch SGD 为何泛化更好</summary>
+
+<p>全量梯度下降每步需遍历全部 \(N\) 个样本才更新一次；采用小批次随机梯度下降（Mini-batch SGD）并不只是因为硬件受限，更是为了在<strong>并行计算效率、单轮更新频率与随机梯度估计</strong>之间取得平衡。在适当随机抽样（如无放回打乱或独立均匀采样）条件下，小批次梯度可写成全量梯度的无偏带噪估计：</p>
+
+\[
+g_t = \frac{1}{B}\sum_{i \in \mathcal{B}_t} \nabla_\theta \ell(f_\theta(x_i), y_i) = \nabla_\theta \mathcal{L}(\theta) + \varepsilon_t
+\]
+
+
+<p>关于梯度噪声 \(\varepsilon_t\) 与泛化的关系，需区分经验观察与严格理论边界：</p>
+<ol>
+<li><strong>影响落入的解盆地，但平坦不保证泛化</strong>：在有限学习率 \(\eta\) 下，小批次噪声常使优化轨迹更容易跳出某些尖锐极小值或鞍点，从而倾向停留在更宽平的区域。但 <strong>Dinh 等人（2017，<em>Sharp Minima Can Generalize For Deep Nets</em>）</strong> 给出了经典反例：对 ReLU 网络各层权重做等价的尺度重参数化，可以在<strong>完全不改变网络输出函数与测试集泛化误差</strong>的前提下，把任意平坦极小值改造成任意尖锐的极小值。因此，单纯的几何“平坦度”并不能在理论上保证泛化更好。</li>
+<li><strong>大 Batch 与学习率缩放并非通则</strong>：在特定设定（如 ImageNet 上的 ResNet + SGD 动量训练，Goyal 等人 2017）中，增大批次常配合<strong>线性学习率缩放（Linear Scaling Rule）与 Warmup</strong> 来维持类似效果；但这只是特定优化器与任务下的经验法则，在 AdamW、极大 Batch 或大模型训练中并不普遍适用。</li>
+</ol>
+</details>
+
+<details class="alchemy-appendix" id="appendix-b">
+<summary>附录 B：激活、损失与优化器公式</summary>
+
+<h3 id="1-常用激活函数"><a href="#1-常用激活函数" class="headerlink" title="1. 常用激活函数"></a>1. 常用激活函数</h3><table>
+<thead>
+<tr>
+<th align="left">函数</th>
+<th align="left">表达式</th>
+<th align="left">导数与核心特性</th>
+</tr>
+</thead>
+<tbody><tr>
+<td align="left"><strong>Sigmoid</strong></td>
+<td align="left">\(\sigma(x) = \frac{1}{1+e^{-x}}\)</td>
+<td align="left">\(\sigma'(x)=\sigma(x)(1-\sigma(x)) \le 0.25\)；多层级联易梯度消失，且非零中心</td>
+</tr>
+<tr>
+<td align="left"><strong>Tanh</strong></td>
+<td align="left">\(\tanh(x) = \frac{e^x-e^{-x}}{e^x+e^{-x}}\)</td>
+<td align="left">\(1-\tanh^2(x)\)；零中心对称，但 \(|x|\) 大时仍饱和</td>
+</tr>
+<tr>
+<td align="left"><strong>ReLU</strong></td>
+<td align="left">\(\max(0, x)\)</td>
+<td align="left">\(x>0\) 时导数恒为 1，无正区饱和；\(x<0\) 梯度恒 0 可能出现神经元失活</td>
+</tr>
+<tr>
+<td align="left"><strong>SiLU (Swish)</strong></td>
+<td align="left">\(x \cdot \sigma(x)\)</td>
+<td align="left">光滑非单调，在负区间保留微弱负响应，常用于 SwiGLU 门控</td>
+</tr>
+<tr>
+<td align="left"><strong>GELU</strong></td>
+<td align="left">\(x \cdot \Phi(x) \approx 0.5x\!\left(1+\tanh\left[\sqrt{\frac{2}{\pi}}(x+0.044715x^3)\right]\right)\)</td>
+<td align="left">按标准正态累积分布 \(\Phi(x)\) 软性加权输入，BERT &#x2F; GPT-2&#x2F;3 等广泛采用</td>
+</tr>
+<tr>
+<td align="left"><strong>Softmax (温度 \(T\))</strong></td>
+<td align="left">\(\text{softmax}(z/T)_i = \frac{e^{z_i/T}}{\sum_j e^{z_j/T}}\)</td>
+<td align="left">平移不变（减 \(\max z\) 防溢出），将 logits 映射为合法概率单纯形</td>
+</tr>
+</tbody></table>
+<p align="center" style="font-size: 0.85em; color: #6B7280; margin-top: -0.6em;">表 A1：常用激活函数的数学表达式、导数与梯度特性速查</p>
+
+<h3 id="2-损失函数：自信息、信息熵、CE-与-KL-散度"><a href="#2-损失函数：自信息、信息熵、CE-与-KL-散度" class="headerlink" title="2. 损失函数：自信息、信息熵、CE 与 KL 散度"></a>2. 损失函数：自信息、信息熵、CE 与 KL 散度</h3><p>设真实分布为 \(P\)，模型预测分布为 \(Q\)：</p>
+<ul>
+<li><strong>均方误差（MSE）</strong>：\(\frac{1}{n}\sum_i (y_i - \hat{y}_i)^2\)，若输出层使用 Sigmoid 且处于饱和区，乘上 \(\sigma'(z)\approx 0\) 会拖慢该层更新。</li>
+<li><strong>平均绝对误差（L1）</strong>：\(\frac{1}{n}\sum_i |y_i - \hat{y}_i|\)，对离群点更稳健。</li>
+<li><strong>自信息与信息熵</strong>：单个事件以概率 \(p\) 发生带来的“惊异度”叫<strong>自信息（Self-information）</strong>，定义为 \(-\log p\)；<strong>信息熵（Entropy）</strong> 则是自信息的期望，即 \(H(P) = \mathbb{E}_{i\sim P}[-\log P(i)] = -\sum_i P(i)\log P(i)\)。</li>
+<li><strong>交叉熵（CE）与 KL 散度</strong>：</li>
+</ul>
+
+\[
+H(P, Q) = -\sum_i P(i)\log Q(i), \qquad D_{\text{KL}}(P \| Q) = \sum_i P(i)\log\frac{P(i)}{Q(i)} = H(P, Q) - H(P)
+\]
+
+
+<p>因为真实分布的熵 \(H(P)\) 与模型参数 \(\theta\) 无关，<strong>最小化交叉熵在梯度上等价于最小化 KL 散度</strong>。对 One-hot 分类标签（真类 \(P(y)=1\)），CE 简化为 \(-\log Q(y)\)；与 Softmax 联合求导时，对 logits 的梯度化简为 \(Q - P\)，避免了输出层额外乘上 Sigmoid 导数因子（但需注意这仅针对输出层形式，并不意味着彻底消除一切饱和或自动保证深层梯度健康）。</p>
+<h3 id="3-常用优化器演进"><a href="#3-常用优化器演进" class="headerlink" title="3. 常用优化器演进"></a>3. 常用优化器演进</h3><p>设第 \(t\) 步梯度为 \(g_t = \nabla_\theta \mathcal{L}(\theta_{t-1})\)：</p>
+<ul>
+<li><strong>SGD + Momentum</strong>：引入速度项 \(v_t = \mu v_{t-1} + g_t\)，\(\theta_t = \theta_{t-1} - \eta v_t\)，在一致方向加速、在震荡方向抵消。</li>
+<li><strong>RMSProp</strong>：维护梯度平方的指数滑动平均 \(s_t = \beta s_{t-1} + (1-\beta) g_t^2\)，更新 \(\theta_t = \theta_{t-1} - \frac{\eta}{\sqrt{s_t}+\epsilon} g_t\)，按历史幅值自适应缩放步长。</li>
+<li><strong>AdamW</strong>：融合一阶矩 \(m_t\)、二阶矩 \(v_t\) 及偏差修正 \(\hat{m}_t, \hat{v}_t\)，并采用<strong>解耦权重衰减（Decoupled Weight Decay）</strong>——注意在自适应优化器中，把权重衰减直接乘在参数上，<strong>并不等价于</strong>在损失函数里加 L2 正则项（后者会被自适应分母 \(\sqrt{\hat{v}_t}\) 缩放）：</li>
+</ul>
+
+\[
+\theta_t = (1 - \eta \lambda)\theta_{t-1} - \eta \frac{\hat{m}_t}{\sqrt{\hat{v}_t} + \epsilon}
+\]
+
+
+<ul>
+<li><strong>Muon（MomentUm Orthogonalized by Newton-Schulz）</strong>：面向神经网络中<strong>二维权重矩阵</strong>的优化器。它先算动量矩阵 \(M_t\)，再用若干步 Newton-Schulz 迭代近似求正交极因子 \(\text{Ortho}(M_t) \approx U V^T\)。在 NanoGPT 竞速与多项近期 LLM 隐层矩阵预训练实验中，Muon 相比 AdamW 展现出更少达到目标损失的步数以及更低的一阶优化器状态显存（Embedding 与 1D 参数通常仍搭配 AdamW），具体收益取决于模型规模与超参设定。</li>
+</ul>
+<h3 id="4-归一化公式与-Pre-Post-Norm-对比"><a href="#4-归一化公式与-Pre-Post-Norm-对比" class="headerlink" title="4. 归一化公式与 Pre &#x2F; Post-Norm 对比"></a>4. 归一化公式与 Pre &#x2F; Post-Norm 对比</h3><p>设单样本特征向量为 \(x \in \mathbb{R}^D\)，可学习参数为 \(\gamma, \beta \in \mathbb{R}^D\)：</p>
+<ul>
+<li><strong>BatchNorm（BN）</strong>：对同一通道跨批次（及空间维度 \(H, W\)）统计 \(\mu_B, \sigma_B^2\)，推理时改用训练期积累的滑动统计量；在 CNN 中常见，但不适合变长序列或极小 Batch。</li>
+<li><strong>LayerNorm（LN）</strong>：对单样本的 \(D\) 个特征维独立计算 \(\mu = \frac{1}{D}\sum_{i=1}^D x_i\) 与 \(\sigma^2 = \frac{1}{D}\sum_{i=1}^D (x_i - \mu)^2\)：</li>
+</ul>
+
+\[
+\text{LN}(x) = \frac{x - \mu}{\sqrt{\sigma^2 + \epsilon}} \odot \gamma + \beta
+\]
+
+
+<ul>
+<li><strong>RMSNorm</strong>：省去均值中心化与平移项 \(\beta\)，直接按均方根 \(\text{RMS}(x) = \sqrt{\frac{1}{D}\sum_{i=1}^D x_i^2 + \epsilon}\) 缩放：</li>
+</ul>
+
+\[
+\text{RMSNorm}(x) = \frac{x}{\text{RMS}(x)} \odot \gamma
+\]
+
+
+<p>在多项大模型实验中，RMSNorm 表现出接近 LN 的效果，同时减少了一次均值统计与偏置访存。</p>
+<ul>
+<li><strong>Post-Norm vs Pre-Norm</strong>：<ul>
+<li><strong>Post-Norm</strong>（\(x_{l+1} = \text{Norm}(x_l + F(x_l))\)）：Norm 位于残差主干上，反向传播需穿过每层 Norm 的雅可比矩阵，深层训练初期易失衡、对 Warmup 敏感。</li>
+<li><strong>Pre-Norm</strong>（\(x_{l+1} = x_l + F(\text{Norm}(x_l))\)）：反向传播保留不被 Norm 截断的恒等分支 \(\frac{\partial x_L}{\partial x_l} = I + \cdots\)，大幅降低深层训练门槛；但在极深层时主干模长随层数增大，后期子层相对更新幅度可能变小，部分模型会结合 QK-Norm 或残差缩放加以调节。</li>
+</ul>
+</li>
+</ul>
+</details>
+
+<details class="alchemy-appendix" id="appendix-c">
+<summary>附录 C：CNN 现代底层加速与频域视角</summary>
+
+<ol>
+<li><strong>Implicit GEMM（隐式矩阵乘）</strong>：传统 <code>im2col</code> 会把重叠像素重复拷贝到显存，空间开销膨胀约 \(k^2\) 倍。现代 cuDNN &#x2F; CUTLASS 在 GPU 寄存器与共享内存层级动态计算输入像素地址索引，<strong>不显式落盘展开矩阵</strong>，却执行等价的 Tensor Core 矩阵乘法。</li>
+<li><strong>Winograd 最小滤波算法</strong>：以 Lavin &amp; Gray（2016）经典的 \(F(2\times 2, 3\times 3)\)（\(\text{stride}=1\)）为例，常规直接计算 4 个输出点需要 \(4 \times 9 = 36\) 次乘法，Winograd 通过线性变换将其降为 \(4 \times 4 = 16\) 次逐元素乘法，<strong>理论乘法次数减少 \(2.25\times\)</strong>（注意这是乘法量理论比值，并非任意硬件上的实测端到端加速比）；缺点是核尺寸或分块变大时变换矩阵数值误差迅速增大。</li>
+<li><strong>傅里叶卷积定理（FFT 卷积）</strong>：需注意 PyTorch <code>Conv2d</code> 实际计算的是不翻转核的<strong>互相关（Cross-correlation）</strong>。若在频域复现，需要处理卷积核翻转（或频域取复共轭），并对输入与核做足够长度的**零填充（Zero-padding）**以避免循环卷积混叠。FFT 复杂度随核尺寸增长不明显，但存在正逆变换与复数缓存开销，并无通用的固定核大小分界线，实际是否优于 Implicit GEMM &#x2F; Winograd 取决于具体硬件、通道数、Batch 与核尺寸。</li>
+</ol>
+</details>
+
+<details class="alchemy-appendix" id="appendix-d">
+<summary>附录 D：Tokenizer 与 BPE 构建示例</summary>
+
+<p>大模型需将原始文本映射为有限词表的整数 ID。<strong>BPE（Byte-Pair Encoding，字节对编码）</strong> 通过按语料频次迭代合并最高频相邻符号对来构建子词词表：</p>
+<ol>
+<li><strong>初始化</strong>：将语料拆成最小符号单位，例如统计出词频：<code>&#123;&quot;l o w &lt;/w&gt;&quot;: 5, &quot;l o w e r &lt;/w&gt;&quot;: 2, &quot;n e w e s t &lt;/w&gt;&quot;: 6&#125;</code>。</li>
+<li><strong>第 1 轮统计与合并</strong>：统计全部相邻符号对频次——<ul>
+<li><code>(&quot;w&quot;, &quot;e&quot;)</code> 在 <code>lower</code>（2 次）与 <code>newest</code>（6 次）中共出现 <strong>8 次</strong>（最高）；</li>
+<li><code>(&quot;l&quot;, &quot;o&quot;)</code> 与 <code>(&quot;o&quot;, &quot;w&quot;)</code> 各出现 <strong>7 次</strong>；</li>
+<li><code>(&quot;n&quot;, &quot;e&quot;)</code>、<code>(&quot;e&quot;, &quot;w&quot;)</code>、<code>(&quot;e&quot;, &quot;s&quot;)</code>、<code>(&quot;s&quot;, &quot;t&quot;)</code>、<code>(&quot;t&quot;, &quot;&lt;/w&gt;&quot;)</code> 各出现 <strong>6 次</strong>。<br>因此第 1 轮应先合并 <code>(&quot;w&quot;, &quot;e&quot;) → &quot;we&quot;</code>，语料更新为：<code>&#123;&quot;l o w &lt;/w&gt;&quot;: 5, &quot;l o we r &lt;/w&gt;&quot;: 2, &quot;n e we s t &lt;/w&gt;&quot;: 6&#125;</code>。</li>
+</ul>
+</li>
+<li><strong>第 2 轮重新计数与合并</strong>：此时 <code>(&quot;l&quot;, &quot;o&quot;)</code> 出现 <strong>7 次</strong>（最高），<code>(&quot;o&quot;, &quot;w&quot;)</code> 降为 5 次，<code>(&quot;n&quot;, &quot;e&quot;)</code>、<code>(&quot;e&quot;, &quot;we&quot;)</code>、<code>(&quot;we&quot;, &quot;s&quot;)</code>、<code>(&quot;s&quot;, &quot;t&quot;)</code>、<code>(&quot;t&quot;, &quot;&lt;/w&gt;&quot;)</code> 各 6 次。合并 <code>(&quot;l&quot;, &quot;o&quot;) → &quot;lo&quot;</code>，语料变为：<code>&#123;&quot;lo w &lt;/w&gt;&quot;: 5, &quot;lo we r &lt;/w&gt;&quot;: 2, &quot;n e we s t &lt;/w&gt;&quot;: 6&#125;</code>。</li>
+<li><strong>后续迭代</strong>：第 3 轮多组符号对并列最高（各 6 次），按实现约定的确定性破平规则选出一对继续合并，直至达到目标词表大小。</li>
+</ol>
+<p><strong>两点常见误解澄清</strong>：</p>
+<ul>
+<li>BPE 纯粹依据<strong>语料共现频次</strong>贪心合并，并不保证切分结果一定是语言学上有意义的词根或词缀（如上面第 1 轮合并出的 <code>&quot;we&quot;</code>）。</li>
+<li>并非任意 BPE 都不会遇到 <code>&lt;unk&gt;</code>：基于字符级的 BPE 遇到词表外生僻字符仍可能产生未知词；只有以完整 256 个字节作为基础词表的 <strong>Byte-level BPE</strong>（如 GPT-2 及之后主流 LLM），才能在最坏情况下回退到 UTF-8 原始字节兜底编码。</li>
+</ul>
+</details>
+
+<details class="alchemy-appendix" id="appendix-e">
+<summary>附录 E：为什么自注意力要除以根号 dk</summary>
+
+<p>在<strong>理想化的初始化假设</strong>下，设查询向量 \(q \in \mathbb{R}^{d_k}\) 与键向量 \(k \in \mathbb{R}^{d_k}\) 的各分量独立同分布，均值为 0、方差为 1，则点积：</p>
+
+\[
+q \cdot k = \sum_{i=1}^{d_k} q_i k_i
+\]
+
+
+<p>每一项满足 \(\mathbb{E}[q_i k_i] = 0\)、\(\text{Var}(q_i k_i) = 1\)，因此点积总方差随维度线性增长：</p>
+
+\[
+\text{Var}(q \cdot k) = d_k, \qquad \text{std}(q \cdot k) = \sqrt{d_k}
+\]
+
+
+<p>例如当 \(d_k = 128\) 时，点积典型幅值约为 \(\pm 11.3\)，较大幅值差经 Softmax 后容易把分布推向近乎独热的极端区，使 Softmax 雅可比梯度 \(\text{diag}(p) - pp^T\) 变得极小。除以 \(\sqrt{d_k}\) 可在该理想化假设下把初始点积方差重新缩回 1，缓解初期梯度过小问题（训练过程中随着参数演化，\(q, k\) 分量不再独立同分布，该缩放并不能独自保证训练全程梯度健康）。</p>
+</details>
+
+<details class="alchemy-appendix" id="appendix-f">
+<summary>附录 F：位置编码：从绝对位置编码到 RoPE</summary>
+
+<h3 id="1-原版正弦绝对位置编码的相对位移性质"><a href="#1-原版正弦绝对位置编码的相对位移性质" class="headerlink" title="1. 原版正弦绝对位置编码的相对位移性质"></a>1. 原版正弦绝对位置编码的相对位移性质</h3><p>正文中给出正弦位置编码 \(PE_{(pos, 2i)} = \sin(pos/10000^{2i/d})\)、\(PE_{(pos, 2i+1)} = \cos(pos/10000^{2i/d})\)。利用三角和角公式，位移 \(k\) 后的位置向量可写成当前位置的线性旋转：</p>
+
+\[
+\begin{pmatrix} PE_{(pos+k, 2i)} \\ PE_{(pos+k, 2i+1)} \end{pmatrix} = \begin{pmatrix} \cos(k\omega_i) & \sin(k\omega_i) \\ -\sin(k\omega_i) & \cos(k\omega_i) \end{pmatrix} \begin{pmatrix} PE_{(pos, 2i)} \\ PE_{(pos, 2i+1)} \end{pmatrix}, \qquad \omega_i = 10000^{-2i/d}
+\]
+
+
+<p>尽管位置向量本身满足该线性关系，但在输入端直接与词向量相加并经过线性投影 \(W_Q, W_K\) 后，交叉项会引入对绝对位置的依赖（如正文图 12 面板 ③ 所示），平移不变性不再严格成立。</p>
+<h3 id="2-旋转位置编码（RoPE）的矩阵形式与边界"><a href="#2-旋转位置编码（RoPE）的矩阵形式与边界" class="headerlink" title="2. 旋转位置编码（RoPE）的矩阵形式与边界"></a>2. 旋转位置编码（RoPE）的矩阵形式与边界</h3><p>苏剑林等人提出的 <strong>RoPE（RoFormer）</strong> 直接对注意力中的 \(q_m, k_n \in \mathbb{R}^d\) 做分块对角二维旋转（每组相邻两维旋转角度 \(m\theta_i\)，\(\theta_i = b^{-2i/d}\)，默认基频 \(b=10000\)）：</p>
+
+\[
+R_m^{(i)} = \begin{pmatrix} \cos(m\theta_i) & -\sin(m\theta_i) \\ \sin(m\theta_i) & \cos(m\theta_i) \end{pmatrix}, \qquad \langle R_m q_m,\, R_n k_n \rangle = q_m^T R_{n-m} k_n
+\]
+
+
+<p>理解其性质时需注意三个边界：</p>
+<ol>
+<li><strong>相对性体现在旋转项</strong>：严格只依赖相对偏移 \(n - m\) 的是旋转矩阵 \(R_m^T R_n = R_{n-m}\)；最终注意力打分仍同时取决于 \(q_m\) 与 \(k_n\) 自身的内容向量。</li>
+<li><strong>远程衰减是上界&#x2F;均值趋势</strong>：RoFormer 论文在特定向量假设下证明了内积上界随相对距离增大呈衰减趋势（类似正文图 12 面板 ④ 的余弦核均值），但<strong>单个 token 对的注意力分数并不保证随距离单调衰减</strong>。</li>
+<li><strong>长文本外推需配合微调</strong>：单纯调大基频 \(b\)（ABF &#x2F; NTK-aware scaling）或采用分频插值（<strong>YaRN</strong>）能放缓高频相位回绕，但通常仍需配合一定量的长文本继续训练，才能可靠外推到 128K+ 窗口。</li>
+</ol>
+</details>
+
+<details class="alchemy-appendix" id="appendix-g">
+<summary>附录 G：采样策略与 T=0 为何输出仍会变化</summary>
+
+<h3 id="1-常见解码采样策略"><a href="#1-常见解码采样策略" class="headerlink" title="1. 常见解码采样策略"></a>1. 常见解码采样策略</h3><p>语言模型每步输出词表大小的 logits \(z \in \mathbb{R}^{|V|}\)，经带温度的 Softmax 得概率分布 \(P\)：</p>
+<ul>
+<li><strong>Greedy（贪心）与 \(T \to 0^+\)</strong>：当最高 logit <strong>唯一</strong>时，\(T \to 0^+\) 的概率分布收敛到该最高分处的单点分布；若存在并列最高分，数学极限是在所有并列最高项上均匀分布，而工程实现通常直接按确定性破平规则（如取最小索引）执行 <code>argmax</code>。</li>
+<li><strong>Temperature（温度 \(T\)）</strong>：缩放 \(z/T\) 调节分布熵；\(T\) 越小越集中，\(T \to \infty\) 趋近均匀分布。</li>
+<li><strong>Top-k 采样</strong>：仅保留概率最高的 \(k\) 个候选词并重新归一化后再抽样。</li>
+<li><strong>Top-p（Nucleus 核采样）</strong>：按概率从高到低累加，仅保留累积概率刚超过阈值 \(p\)（如 0.9）的最小候选集，随模型置信度动态缩放候选规模。</li>
+</ul>
+<h3 id="2-为什么设成-temperature-0，大模型输出仍可能不同？"><a href="#2-为什么设成-temperature-0，大模型输出仍可能不同？" class="headerlink" title="2. 为什么设成 temperature = 0，大模型输出仍可能不同？"></a>2. 为什么设成 <code>temperature = 0</code>，大模型输出仍可能不同？</h3><p>即便采样规则本身是确定性的（<code>argmax</code> 不掷骰子），如果喂给它的 <strong>logits 数值在不同运行间发生微小漂移</strong>，在 Top-1 与 Top-2 分差极小的步骤就会触发选词翻盘，随后在自回归生成中产生蝴蝶效应。</p>
+<p>根据 Thinking Machines Lab（Horace He 等，<em>Defeating Nondeterminism in LLM Inference</em>，<a target="_blank" rel="noopener" href="https://thinkingmachines.ai/blog/defeating-nondeterminism-in-llm-inference/">thinkingmachines.ai&#x2F;blog&#x2F;defeating-nondeterminism-in-llm-inference</a>）的分析，线上推理中导致 \(T=0\) 非确定性的<strong>一种核心机制</strong>是<strong>浮点非结合律叠加缺乏批不变性（Batch Invariance）</strong>：</p>
+<ol>
+<li><strong>浮点加法不满足结合律</strong>：在有限精度 FP16 &#x2F; BF16 &#x2F; FP32 算术中，\((a + b) + c \neq a + (b + c)\)，归约求和顺序变化会带来末位舍入差异。</li>
+<li><strong>动态拼批改变归约顺序</strong>：在线推理服务（如 vLLM、SGLang）会按实时流量把并发请求动态拼成不同大小的 Batch；标准高性能 CUDA 核（RMSNorm、矩阵乘 Split-K、FlashAttention 归约等）会随 Batch 形状切换分块策略，从而改变单个请求内部的浮点累加顺序，引起 logits 微小波动。此外，在稀疏 MoE 模型中，同批次样本的专家容量路由耦合或系统级其他非确定因素也可能引入差异。</li>
+</ol>
+<p>若评测或强化学习训练要求严格可复现，可启用**批不变算子（Batch-Invariant Kernels）**固定归约路径；该机制会带来可观的吞吐开销（具体性能折损随模型、推理框架、硬件及工作负载而异，例如 Thinking Machines Lab 在其 Qwen3-8B &#x2F; vLLM 基准测试中报告了显著的吞吐下降）。</p>
+</details>
+
+<details class="alchemy-appendix" id="appendix-h">
+<summary>附录 H：Causal Mask 的理论性质与 KV 压缩细节</summary>
+
+<h3 id="1-Causal-Mask-与注意力矩阵的秩（参考-kexue-fm-与相关研究）"><a href="#1-Causal-Mask-与注意力矩阵的秩（参考-kexue-fm-与相关研究）" class="headerlink" title="1. Causal Mask 与注意力矩阵的秩（参考 kexue.fm 与相关研究）"></a>1. Causal Mask 与注意力矩阵的秩（参考 kexue.fm 与相关研究）</h3><p>苏剑林在科学空间《<a target="_blank" rel="noopener" href="https://kexue.fm/archives/9529">为什么现在的LLM都是Decoder-only的架构？</a>》与<a target="_blank" rel="noopener" href="https://kexue.fm/archives/9547">配套 FAQ</a> 中讨论了 Decoder-only 的架构优势，结合矩阵论与秩退化研究需清晰区分几个层次：</p>
+<ul>
+<li><strong>权重矩阵 \(A\) 满秩 \(\neq\) 输出表征满秩</strong>：当因果掩码包含自身（\(i \ge j\)）且经过 Softmax 后对角元素全为正数时，下三角注意力<strong>权重矩阵 \(A \in \mathbb{R}^{L \times L}\)</strong> 行列式非零，代数上必然满秩（\(\text{rank}(A)=L\)）。但输出为 \(O = AV\)，若 \(V\) 的有效维度（例如 \(d_v < L\)）或深层特征本身退化，\(A\) 满秩并不能自动保证输出表征 \(O\) 满秩。</li>
+<li><strong>Softmax 前低秩 \(\neq\) Softmax 后低秩</strong>：虽然当 \(L > d_k\) 时，Softmax 之前的得分矩阵 \(QK^T\) 秩不超过 \(d_k\)，但逐元素指数运算 \(\exp(\cdot)\) 是高度非线性的，可以显著抬高矩阵的代数秩。Dong 等人（2021，<em>Attention is Not All You Need: Pure Attention Loses Rank Doubly Exponentially with Depth</em>）指出，深层<strong>纯自注意力</strong>（去掉残差与 MLP）的确会出现输出表征的双指数级秩坍塌，而残差连接与 FFN 在抑制这种退化中起到了关键作用。</li>
+<li><strong>打破置换等变性（隐式顺序）</strong>：无位置编码的双向注意力满足<strong>置换等变性</strong>（输入换序则输出同步换序）；下三角因果掩码强制第 \(t\) 个词仅聚合前 \(t\) 个词，打破了对称性并在结构上隐式注入了从左到右的顺序信息（使得无显式位置编码的 NoPE 模型也能取得非平凡效果，但在长度外推与精细相对位置分辨上仍不如 RoPE 等显式编码）。</li>
+</ul>
+<h3 id="2-GQA-与-MLA-的显存压缩与计算复杂度"><a href="#2-GQA-与-MLA-的显存压缩与计算复杂度" class="headerlink" title="2. GQA 与 MLA 的显存压缩与计算复杂度"></a>2. GQA 与 MLA 的显存压缩与计算复杂度</h3><p>设网络有 \(L_{\text{layer}}\) 层、\(h\) 个注意力头、每头维度 \(d_h\)、上下文长度 \(S\)、每元素占 2 字节（BF16）：</p>
+<ul>
+<li><strong>整段计算 vs 单步解码复杂度</strong>：训练或推理 Prefill 阶段一次性对长度为 \(L\) 的整段序列做全注意力计算，时间复杂度为 \(O(L^2)\)；在<strong>启用 KV Cache 的自回归单步解码</strong>阶段，每生成一个新 Token 只需拿当前 1 个 Query 去和已有 \(t\) 个历史 Key&#x2F;Value 做注意力，<strong>单步注意力计算随历史长度呈 \(O(t)\) 线性增长</strong>（连续生成 \(L\) 步的累计复杂度仍为 \(O(L^2)\)）。</li>
+<li><strong>MHA 与 GQA</strong>：MHA 每 Token 每层需存 \(2 \cdot h \cdot d_h\) 个数；<strong>GQA</strong> 将 \(h\) 个 \(Q\) 头均分为 \(g\) 组共享 \(g\) 组 \(K, V\)，在<strong>相同头维度</strong>设定下，KV Cache 精确压缩为 MHA 的 \(g/h\)（例如正文图 13 中 8 个 \(Q\) 头、2 组 \(KV\) 即压缩至 25%）。</li>
+<li><strong>MLA（Multi-head Latent Attention，DeepSeek-V2 §2.1）</strong>：MLA 并不只缓存单个 latent，而是在 KV Cache 中同时缓存两部分——低秩压缩的联合潜在向量 \(c_t^{KV} = x_t W_{DKV}\) 以及一小段跨头共享的<strong>解耦 RoPE 键向量 \(k_t^R\)</strong>（维度 \(d_h^R\)）。对于非 RoPE 内容部分，升维矩阵 \(W_{UK}\) 与 \(W_{UV}\) 在推理时可通过结合律吸收进 \(W_Q\) 与 \(W_O\)：</li>
+</ul>
+
+\[
+q_{t,c}^T k_{s,c} = (x_t W_Q)(c_s^{KV} W_{UK})^T = x_t (W_Q W_{UK}^T)(c_s^{KV})^T
+\]
+
+
+<p>具体的显存压缩比例取决于模型超参配置与对比基线（例如在 DeepSeek-V2 论文的设定下，相比同规模 MHA 基线可减少约 <strong>93.3%</strong> 的 KV Cache 占用）。</p>
+</details>
+
+
+<style>
+.alchemy-appendix { border-bottom: 1px solid var(--table-border-color, #ddd); margin: .4em 0; padding: .35em 0; scroll-margin-top: 1.5rem; }
+.alchemy-appendix summary { cursor: pointer; font-weight: 600; }
+</style>
+<script>
+(() => {
+  const reveal = () => {
+    const hash = location.hash;
+    if (!/^#appendix-[a-h]$/.test(hash)) return;
+    const section = document.getElementById(hash.slice(1));
+    if (!section) return;
+    section.open = true;
+    requestAnimationFrame(() => section.scrollIntoView());
+  };
+  window.addEventListener('hashchange', reveal);
+  document.addEventListener('click', e => {
+    const link = e.target.closest('a[href^="#appendix-"]');
+    if (link && link.hash === location.hash) reveal();
+  });
+  reveal();
+})();
+</script>
+
+
+    </div>
+
+    
+    
+    
+
+    <footer class="post-footer">
+
+        
+
+          <div class="post-nav">
+            <div class="post-nav-item">
+                <a href="/2026/12/04/leaves-of-grass/" rel="prev" title="草叶集：从一片草叶开始">
+                  <i class="fa fa-angle-left"></i> 草叶集：从一片草叶开始
+                </a>
+            </div>
+            <div class="post-nav-item">
+            </div>
+          </div>
+    </footer>
+  </article>
+</div>
+
+
+
+
+
+
+</div>
+  </main>
+
+  <footer class="footer">
+    <div class="footer-inner">
+
+  <div class="copyright">
+    &copy; 
+    <span itemprop="copyrightYear">2026</span>
+    <span class="with-love">
+      <i class="fa fa-heart"></i>
+    </span>
+    <span class="author" itemprop="copyrightHolder">ch1seb2ger</span>
+  </div>
+  <div class="powered-by">Powered by <a href="https://hexo.io/" rel="noopener" target="_blank">Hexo</a> & <a href="https://theme-next.js.org/muse/" rel="noopener" target="_blank">NexT.Muse</a>
+  </div>
+
+    </div>
+  </footer>
+
+  
+  <div class="toggle sidebar-toggle" role="button">
+    <span class="toggle-line"></span>
+    <span class="toggle-line"></span>
+    <span class="toggle-line"></span>
+  </div>
+  <div class="back-to-top" role="button" aria-label="Back to top">
+    <i class="fa fa-arrow-up fa-lg"></i>
+    <span>0%</span>
+  </div>
+
+<noscript>
+  <div class="noscript-warning">Theme NexT works best with JavaScript enabled</div>
+</noscript>
+
+</body>
+</html>
