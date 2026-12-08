@@ -5797,5 +5797,5 @@ z
  </g></g>
 <text x="820" y="238" text-anchor="middle" class="tiny" fill="#0F766E">RoPE</text>
 <rect x="634" y="290" width="248" height="30" rx="6" fill="#F5F3FF" stroke="#7C3AED" stroke-width="1"/>
-<text x="758.0" y="309" text-anchor="middle" class="tiny" fill="#7C3AED" font-weight="700">如 DeepSeek-V2 较同规 MHA 降约 93%</text>
+<text x="758.0" y="309" text-anchor="middle" class="tiny" fill="#7C3AED" font-weight="700">缓存联合潜在向量与 RoPE 键</text>
 </svg>

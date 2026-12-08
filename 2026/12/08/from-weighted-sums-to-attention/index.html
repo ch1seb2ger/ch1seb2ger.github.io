@@ -41,7 +41,7 @@
 <meta property="og:image" content="https://ch1seb2ger.github.io/images/alchemy/from-weighted-sums-to-attention/positional-encoding-rope.svg">
 <meta property="og:image" content="https://ch1seb2ger.github.io/images/alchemy/from-weighted-sums-to-attention/kv-cache-gqa-mla.svg">
 <meta property="article:published_time" content="2026-12-08T08:31:34.000Z">
-<meta property="article:modified_time" content="2026-12-08T08:43:38.543Z">
+<meta property="article:modified_time" content="2026-12-08T08:45:34.000Z">
 <meta property="article:author" content="ch1seb2ger">
 <meta name="twitter:card" content="summary">
 <meta name="twitter:image" content="https://ch1seb2ger.github.io/images/alchemy/from-weighted-sums-to-attention/mlp-forward.svg">
@@ -242,7 +242,7 @@
       <span class="post-meta-item-text">Posted on</span>
       
 
-      <time title="Created: 2026-12-08 16:31:34 / Modified: 16:43:38" itemprop="dateCreated datePublished" datetime="2026-12-08T16:31:34+08:00">2026-12-08</time>
+      <time title="Created: 2026-12-08 16:31:34 / Modified: 16:45:34" itemprop="dateCreated datePublished" datetime="2026-12-08T16:31:34+08:00">2026-12-08</time>
     </span>
     <span class="post-meta-item">
       <span class="post-meta-item-icon">
@@ -438,11 +438,11 @@ O = \text{softmax}\!\left(\frac{QK^T}{\sqrt{d_k}}\right) V
 <ul>
 <li><strong>为何用点积</strong>：用向量点积度量相似度是一种高效直觉；2014 年 Bahdanau 等人的加法注意力效果并不逊色，点积胜在可直接写成大矩阵乘法，极度契合 GPU 并行。</li>
 <li><strong>\(QK^T\) 方阵与缩放</strong>：\(QK^T\) 为 \([L, L]\) 方阵，第 \(i\) 行是第 \(i\) 词对全部词的相关分。除以 \(\sqrt{d_k}\) 可在初始化假设下控制点积尺度（见<a href="#appendix-e">附录 E</a>），再<strong>逐行 Softmax</strong> 变成和为 1 的权重，加权汇聚 \(V_{[L, d_v]}\) 得融合输出 \(O\)。</li>
-<li><strong>多头注意力（MHA）</strong>：把 \(D\) 维切成 \(h\) 份 \([L, D/h]\) 并行计算，相当于多套“语法视角”同时捕捉指代与搭配，拼回 \([L, D]\) 后过 \(W_O\) 输出。</li>
+<li><strong>多头注意力（MHA）</strong>：每个头都从完整输入 \(X\) 出发，用各自的投影矩阵得到 \(Q_i, K_i, V_i\)。实现时可以把各头的投影合并计算，再拆分投影结果，而不是先切开原始输入。各头独立计算注意力，输出沿特征维拼接后，再经 \(W_O\) 融合。</li>
 <li><strong>交叉注意力</strong>：\(Q\) 是“想查什么”，\(K, V\) 是“已有资料库”；Decoder 用目标语言 \(Q\) 检索 Encoder 编码的源语言 \(K, V\)。</li>
 </ul>
 <p><img src="/images/alchemy/from-weighted-sums-to-attention/multi-head-attention.svg" alt="多头注意力机制"></p>
-<p align="center" style="font-size: 0.85em; color: #6B7280; margin-top: -0.6em;">图 10：多头注意力并行拆分、各头独立聚焦与经 W_O 跨头融合的张量流</p>
+<p align="center" style="font-size: 0.85em; color: #6B7280; margin-top: -0.6em;">图 10：各头从完整输入分别投影，在因果掩码下计算注意力，再拼接并经 W_O 融合</p>
 
 <h3 id="归一化、位置编码与训练-推理方式"><a href="#归一化、位置编码与训练-推理方式" class="headerlink" title="归一化、位置编码与训练&#x2F;推理方式"></a>归一化、位置编码与训练&#x2F;推理方式</h3><p>深层网络若不约束各层数值分布，激活值很容易飘移失控。主流归一化有三条演进路线：</p>
 <ul>
@@ -739,7 +739,7 @@ q_{t,c}^T k_{s,c} = (x_t W_Q)(c_s^{KV} W_{UK})^T = x_t (W_Q W_{UK}^T)(c_s^{KV})^
 \]
 
 
-<p>具体的显存压缩比例取决于模型超参配置与对比基线（例如在 DeepSeek-V2 论文的设定下，相比同规模 MHA 基线可减少约 <strong>93.3%</strong> 的 KV Cache 占用）。</p>
+<p>KV Cache 的节省比例取决于模型、缓存精度和实现。<a target="_blank" rel="noopener" href="https://arxiv.org/html/2405.04434">DeepSeek-V2 论文</a> 报告，相比上一代 DeepSeek 67B，DeepSeek-V2 的 KV Cache 占用减少了 93.3%。这个数字来自两代模型的部署对比，DeepSeek-V2 还把 KV Cache 量化到平均每元素 6 bit；它不是同规格、同精度下只把 MHA 换成 MLA 的结果。</p>
 </details>
 
 
