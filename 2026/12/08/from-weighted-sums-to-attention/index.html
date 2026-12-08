@@ -41,7 +41,7 @@
 <meta property="og:image" content="https://ch1seb2ger.github.io/images/alchemy/from-weighted-sums-to-attention/positional-encoding-rope.svg">
 <meta property="og:image" content="https://ch1seb2ger.github.io/images/alchemy/from-weighted-sums-to-attention/kv-cache-gqa-mla.svg">
 <meta property="article:published_time" content="2026-12-08T08:31:34.000Z">
-<meta property="article:modified_time" content="2026-12-08T08:35:51.230Z">
+<meta property="article:modified_time" content="2026-12-08T08:43:38.543Z">
 <meta property="article:author" content="ch1seb2ger">
 <meta name="twitter:card" content="summary">
 <meta name="twitter:image" content="https://ch1seb2ger.github.io/images/alchemy/from-weighted-sums-to-attention/mlp-forward.svg">
@@ -242,7 +242,7 @@
       <span class="post-meta-item-text">Posted on</span>
       
 
-      <time title="Created: 2026-12-08 16:31:34 / Modified: 16:35:51" itemprop="dateCreated datePublished" datetime="2026-12-08T16:31:34+08:00">2026-12-08</time>
+      <time title="Created: 2026-12-08 16:31:34 / Modified: 16:43:38" itemprop="dateCreated datePublished" datetime="2026-12-08T16:31:34+08:00">2026-12-08</time>
     </span>
     <span class="post-meta-item">
       <span class="post-meta-item-icon">
@@ -290,7 +290,7 @@ x_{[1,784]} \xrightarrow{\times W_{1[784,128]} + b_1} z_{1[1,128]} \xrightarrow{
 <ol>
 <li><strong>隐藏层</strong>：\(z_1 = x W_1 + b_1\)，再逐元素过激活函数得到 \(h = \sigma(z_1)\)。没有非线性激活，两层矩阵相乘会塌缩成单层线性变换。</li>
 <li><strong>输出层（logits）</strong>：\(z_2 = h W_2 + b_2\)，产出 10 个未归一化的原始实数打分（<strong>logits</strong>），它本身还不是概率。</li>
-<li><strong>计算损失</strong>：整条 10 维向量 \(z_2\) 共同参与误差计算，常见两条路径——入门演示可先对 \(z_2\) 套一层值域 \((0, 1)\) 的 <strong>Sigmoid</strong>，再用**均方误差（MSE）**比对 One-hot 标签；分类实战则通常把原始 <code>logits</code> 直接送入 <code>CrossEntropyLoss</code>（如 PyTorch 的实现内部会完成 Log-Softmax，无需提前手动套 Softmax）。</li>
+<li><strong>计算损失</strong>：整条 10 维向量 \(z_2\) 共同参与误差计算，常见两条路径——入门演示可先对 \(z_2\) 套一层值域 \((0, 1)\) 的 <strong>Sigmoid</strong>，再用<strong>均方误差（MSE）</strong>比对 One-hot 标签；分类实战则通常把原始 <code>logits</code> 直接送入 <code>CrossEntropyLoss</code>（如 PyTorch 的实现内部会完成 Log-Softmax，无需提前手动套 Softmax）。</li>
 </ol>
 <hr>
 <h2 id="二、模型如何学习：反向传播与-SGD"><a href="#二、模型如何学习：反向传播与-SGD" class="headerlink" title="二、模型如何学习：反向传播与 SGD"></a>二、模型如何学习：反向传播与 SGD</h2><blockquote>
@@ -328,7 +328,7 @@ w_{\text{new}} = 0.5 - 0.1 \times (-4.0) = 0.9
 <li><strong>立即验证</strong>：更新后新预测 \(\hat{y}_{\text{new}} = 0.9 \times 2 = 1.8\)，损失从 \(2.0\) 骤降至 \(\frac{1}{2}(1.8 - 3.0)^2 = 0.72\)。深度神经网络的训练，本质就是用自动求导把这一小步同时放大到每一层矩阵的每个元素上。</li>
 </ol>
 <h3 id="随机梯度下降（SGD）"><a href="#随机梯度下降（SGD）" class="headerlink" title="随机梯度下降（SGD）"></a>随机梯度下降（SGD）</h3><p>在“参数—损失地形图”上，全量梯度下降每步需遍历全部样本才更新一次；实践中通常每次随机抽取一个小批次（Mini-batch）做前向与更新，兼顾硬件吞吐与单轮参数更新频率。</p>
-<p>在适当随机抽样下，小批次梯度可视为<strong>带噪声的全量梯度无偏估计</strong>。这种随机抖动会影响优化轨迹最终落入哪个解盆地，常被观察到有助于跳出不良局部点，但需注意**“极小值平坦”并不在理论上保证泛化更好**（详见<a href="#appendix-a">附录 A</a>）。</p>
+<p>在适当随机抽样下，小批次梯度可视为<strong>带噪声的全量梯度无偏估计</strong>。这种随机抖动会影响优化轨迹最终落入哪个解盆地，常被观察到有助于跳出不良局部点，但需注意<strong>“极小值平坦”并不在理论上保证泛化更好</strong>（详见<a href="#appendix-a">附录 A</a>）。</p>
 <hr>
 <h2 id="三、炼丹基础件：激活、损失与优化器"><a href="#三、炼丹基础件：激活、损失与优化器" class="headerlink" title="三、炼丹基础件：激活、损失与优化器"></a>三、炼丹基础件：激活、损失与优化器</h2><p>真实训练中，只换掉激活函数、损失函数和优化器“三件套”，不改网络层数就能让效果明显改观。</p>
 <h3 id="激活函数与带温度的-Softmax"><a href="#激活函数与带温度的-Softmax" class="headerlink" title="激活函数与带温度的 Softmax"></a>激活函数与带温度的 Softmax</h3><p><img src="/images/alchemy/from-weighted-sums-to-attention/activations.svg" alt="常用激活函数曲线"></p>
@@ -367,7 +367,9 @@ P_i = \frac{\exp(z_i / T)}{\sum_j \exp(z_j / T)}
 \]
 
 
-\(T < 1\) 锐化分布更保守，\(T > 1\) 拉平分差更发散。**当最大 logit 唯一时**，\(T \to 0^+\) 才收敛到单点 \(\arg\max\)（若并列最高，数学极限是在并列项上均匀分布，而具体代码则按贪心破平规则选其一）。工程上大模型设 \(T = 0\) 仍可能出现两次输出不同，原因之一是**浮点加法不满足结合律**叠加服务端**动态拼批**改变了 GPU 归约顺序，微小 logits 抖动在自回归中被步步放大（详见[附录 G](#appendix-g)）。
+
+<p>\(T &lt; 1\) 锐化分布更保守，\(T &gt; 1\) 拉平分差更发散。<strong>当最大 logit 唯一时</strong>，\(T \to 0^+\) 才收敛到单点 \(\arg\max\)（若并列最高，数学极限是在并列项上均匀分布，而具体代码则按贪心破平规则选其一）。工程上大模型设 \(T = 0\) 仍可能出现两次输出不同，原因之一是<strong>浮点加法不满足结合律</strong>叠加服务端<strong>动态拼批</strong>改变了 GPU 归约顺序，微小 logits 抖动在自回归中被步步放大（详见<a href="#appendix-g">附录 G</a>）。</p>
+
 
 <p><img src="/images/alchemy/from-weighted-sums-to-attention/softmax-temperature.svg" alt="带温度 T 的 Softmax 概率重塑"></p>
 <p align="center" style="font-size: 0.85em; color: #6B7280; margin-top: -0.6em;">图 3：MNIST 测试集 #18 真实 Logits 在不同温度 T 下的 Softmax 概率重塑</p>
@@ -417,12 +419,12 @@ x_{l+1} = x_l + f(x_l)
 <p>然而循环结构有个难以绕开的硬伤：<strong>第 \(t\) 步必须死等第 \(t-1\) 步算完</strong>，无法沿序列并行吃满 GPU 算力——这直接催生了彻底抛弃循环的 Transformer。</p>
 </blockquote>
 <hr>
-<h2 id="六、全局交互：Transformer"><a href="#六、全局交互：Transformer" class="headerlink" title="六、全局交互：Transformer"></a>六、全局交互：Transformer</h2><p>狭义的 Transformer 指 2017 年 <em>Attention Is All You Need</em> 提出的翻译架构；广义上，凡是以**注意力机制 + 前馈网络（FFN）**为核心模块的模型都归于此类，当今大语言模型（LLM）皆站在它的肩膀上。</p>
+<h2 id="六、全局交互：Transformer"><a href="#六、全局交互：Transformer" class="headerlink" title="六、全局交互：Transformer"></a>六、全局交互：Transformer</h2><p>狭义的 Transformer 指 2017 年 <em>Attention Is All You Need</em> 提出的翻译架构；广义上，凡是以<strong>注意力机制 + 前馈网络（FFN）</strong>为核心模块的模型都归于此类，当今大语言模型（LLM）皆站在它的肩膀上。</p>
 <p><img src="/images/alchemy/from-weighted-sums-to-attention/transformer-arch.svg" alt="Transformer：Encoder–Decoder vs Decoder-only"></p>
 <p align="center" style="font-size: 0.85em; color: #6B7280; margin-top: -0.6em;">图 8：2017 原版 Encoder–Decoder 架构（左）与典型现代 Decoder-only 示例（右）</p>
 
 <p>原版由<strong>双词嵌入（Embedding）</strong>、<strong>Encoder</strong>、<strong>Decoder</strong> 与 <strong>LM Head</strong> 组成。文本先经 <strong>Tokenizer</strong>（常见如按频次迭代合并子词的 <strong>BPE</strong>，见<a href="#appendix-d">附录 D</a>）切成整数 ID，再查表变成连续词向量矩阵 \(X \in \mathbb{R}^{L \times D}\)（\(L\) 为序列长度，\(D\) 为向量维度）。</p>
-<h3 id="自注意力、多头与交叉注意力"><a href="#自注意力、多头与交叉注意力" class="headerlink" title="自注意力、多头与交叉注意力"></a>自注意力、多头与交叉注意力</h3><p>**自注意力（Self-Attention）**让每个词一步到位地与包括自己在内的所有词建立关联。输入 \(X\) 经三个投影矩阵得 \(Q = XW_Q\)、\(K = XW_K\)、\(V = XW_V\)，无掩码的标准形式为：</p>
+<h3 id="自注意力、多头与交叉注意力"><a href="#自注意力、多头与交叉注意力" class="headerlink" title="自注意力、多头与交叉注意力"></a>自注意力、多头与交叉注意力</h3><p><strong>自注意力（Self-Attention）</strong>让每个词一步到位地与包括自己在内的所有词建立关联。输入 \(X\) 经三个投影矩阵得 \(Q = XW_Q\)、\(K = XW_K\)、\(V = XW_V\)，无掩码的标准形式为：</p>
 
 \[
 O = \text{softmax}\!\left(\frac{QK^T}{\sqrt{d_k}}\right) V
@@ -483,7 +485,7 @@ PE_{(pos, 2i)} = \sin\!\left(\frac{pos}{10000^{2i/d}}\right), \qquad PE_{(pos, 2
 <h2 id="七、现代-Decoder-only-LLM-的演进"><a href="#七、现代-Decoder-only-LLM-的演进" class="headerlink" title="七、现代 Decoder-only LLM 的演进"></a>七、现代 Decoder-only LLM 的演进</h2><p>当代大模型（GPT、Llama、Qwen、DeepSeek 等）大都收束到<strong>仅保留 Decoder</strong> 的极简堆叠，并在核心组件上完成四项关键演进：</p>
 <ol>
 <li><strong>Causal Mask 的结构性质</strong>：上三角屏蔽未来不只用于自回归。正如苏剑林在科学空间讨论的（<a target="_blank" rel="noopener" href="https://kexue.fm/archives/9529">kexue.fm&#x2F;archives&#x2F;9529</a>），包含自身且对角元素为正的下三角<strong>注意力权重矩阵 \(A\)</strong> 代数上必然满秩，同时打破了对称置换等变性、隐式引入了方向顺序（不过权重阵满秩不自动保证输出表征 \(AV\) 满秩，深层秩退化还与残差、FFN 共同作用，详见<a href="#appendix-h">附录 H</a>）。</li>
-<li><strong>KV Cache → GQA → MLA</strong>：推理时用 <strong>KV Cache</strong> 缓存历史 \(K, V\) 避免重算，长上下文显存吃紧催生了 <strong>GQA</strong>（多 \(Q\) 头分组共享 \(K, V\)）与 DeepSeek 的 <strong>MLA</strong>（同时缓存低秩潜在向量 \(c_t^{KV}\) 与解耦的 RoPE 键 \(k_t^R\)，大幅压缩显存）。需区分计算复杂度：**全注意力整段计算（如训练与 Prefill）**为 \(O(L^2)\)；启用 KV Cache 后，<strong>单步解码</strong>对已有上下文的注意力计算随当前长度线性增长。</li>
+<li><strong>KV Cache → GQA → MLA</strong>：推理时用 <strong>KV Cache</strong> 缓存历史 \(K, V\) 避免重算，长上下文显存吃紧催生了 <strong>GQA</strong>（多 \(Q\) 头分组共享 \(K, V\)）与 DeepSeek 的 <strong>MLA</strong>（同时缓存低秩潜在向量 \(c_t^{KV}\) 与解耦的 RoPE 键 \(k_t^R\)，大幅压缩显存）。需区分计算复杂度：<strong>全注意力整段计算（如训练与 Prefill）</strong>为 \(O(L^2)\)；启用 KV Cache 后，<strong>单步解码</strong>对已有上下文的注意力计算随当前长度线性增长。</li>
 </ol>
 <p><img src="/images/alchemy/from-weighted-sums-to-attention/kv-cache-gqa-mla.svg" alt="KV Cache 压缩：MHA → GQA → MLA"></p>
 <p align="center" style="font-size: 0.85em; color: #6B7280; margin-top: -0.6em;">图 13：MHA、GQA 与 MLA（含解耦 RoPE 键）的 KV Cache 组织与压缩对比</p>
@@ -494,7 +496,7 @@ PE_{(pos, 2i)} = \sin\!\left(\frac{pos}{10000^{2i/d}}\right), \qquad PE_{(pos, 2
 </ol>
 <hr>
 <blockquote>
-<p><strong>延伸阅读与推导附录</strong>：完整数学推导、组件公式速查与前沿机制拆解见独立文档 <a href="#appendices">#appendices</a>（含 <a href="#appendix-a">A. SGD 泛化</a> · <a href="#appendix-b">B. 激活&#x2F;损失&#x2F;优化器&#x2F;归一化</a> · <a href="#appendix-c">C. CNN 底层加速</a> · <a href="#appendix-d">D. BPE 示例</a> · <a href="#appendix-e">E. 缩放因子推导</a> · <a href="#appendix-f">F. RoPE 矩阵与外推</a> · <a href="#appendix-g">G. T&#x3D;0 非确定性</a> · <a href="#appendix-h">H. Causal Mask 与 MLA</a>）。</p>
+<p><strong>延伸阅读与推导附录</strong>：完整数学推导、组件公式速查与前沿机制拆解见<a href="#appendices">文末附录</a>（含 <a href="#appendix-a">A. SGD 泛化</a> · <a href="#appendix-b">B. 激活&#x2F;损失&#x2F;优化器&#x2F;归一化</a> · <a href="#appendix-c">C. CNN 底层加速</a> · <a href="#appendix-d">D. BPE 示例</a> · <a href="#appendix-e">E. 缩放因子推导</a> · <a href="#appendix-f">F. RoPE 矩阵与外推</a> · <a href="#appendix-g">G. T&#x3D;0 非确定性</a> · <a href="#appendix-h">H. Causal Mask 与 MLA</a>）。</p>
 </blockquote>
 <hr>
 <h2 id="appendices">附录</h2>
@@ -625,7 +627,7 @@ H(P, Q) = -\sum_i P(i)\log Q(i), \qquad D_{\text{KL}}(P \| Q) = \sum_i P(i)\log\
 <ol>
 <li><strong>Implicit GEMM（隐式矩阵乘）</strong>：传统 <code>im2col</code> 会把重叠像素重复拷贝到显存，空间开销膨胀约 \(k^2\) 倍。现代 cuDNN &#x2F; CUTLASS 在 GPU 寄存器与共享内存层级动态计算输入像素地址索引，<strong>不显式落盘展开矩阵</strong>，却执行等价的 Tensor Core 矩阵乘法。</li>
 <li><strong>Winograd 最小滤波算法</strong>：以 Lavin &amp; Gray（2016）经典的 \(F(2\times 2, 3\times 3)\)（\(\text{stride}=1\)）为例，常规直接计算 4 个输出点需要 \(4 \times 9 = 36\) 次乘法，Winograd 通过线性变换将其降为 \(4 \times 4 = 16\) 次逐元素乘法，<strong>理论乘法次数减少 \(2.25\times\)</strong>（注意这是乘法量理论比值，并非任意硬件上的实测端到端加速比）；缺点是核尺寸或分块变大时变换矩阵数值误差迅速增大。</li>
-<li><strong>傅里叶卷积定理（FFT 卷积）</strong>：需注意 PyTorch <code>Conv2d</code> 实际计算的是不翻转核的<strong>互相关（Cross-correlation）</strong>。若在频域复现，需要处理卷积核翻转（或频域取复共轭），并对输入与核做足够长度的**零填充（Zero-padding）**以避免循环卷积混叠。FFT 复杂度随核尺寸增长不明显，但存在正逆变换与复数缓存开销，并无通用的固定核大小分界线，实际是否优于 Implicit GEMM &#x2F; Winograd 取决于具体硬件、通道数、Batch 与核尺寸。</li>
+<li><strong>傅里叶卷积定理（FFT 卷积）</strong>：需注意 PyTorch <code>Conv2d</code> 实际计算的是不翻转核的<strong>互相关（Cross-correlation）</strong>。若在频域复现，需要处理卷积核翻转（或频域取复共轭），并对输入与核做足够长度的<strong>零填充（Zero-padding）</strong>以避免循环卷积混叠。FFT 复杂度随核尺寸增长不明显，但存在正逆变换与复数缓存开销，并无通用的固定核大小分界线，实际是否优于 Implicit GEMM &#x2F; Winograd 取决于具体硬件、通道数、Batch 与核尺寸。</li>
 </ol>
 </details>
 
@@ -713,7 +715,7 @@ R_m^{(i)} = \begin{pmatrix} \cos(m\theta_i) & -\sin(m\theta_i) \\ \sin(m\theta_i
 <li><strong>浮点加法不满足结合律</strong>：在有限精度 FP16 &#x2F; BF16 &#x2F; FP32 算术中，\((a + b) + c \neq a + (b + c)\)，归约求和顺序变化会带来末位舍入差异。</li>
 <li><strong>动态拼批改变归约顺序</strong>：在线推理服务（如 vLLM、SGLang）会按实时流量把并发请求动态拼成不同大小的 Batch；标准高性能 CUDA 核（RMSNorm、矩阵乘 Split-K、FlashAttention 归约等）会随 Batch 形状切换分块策略，从而改变单个请求内部的浮点累加顺序，引起 logits 微小波动。此外，在稀疏 MoE 模型中，同批次样本的专家容量路由耦合或系统级其他非确定因素也可能引入差异。</li>
 </ol>
-<p>若评测或强化学习训练要求严格可复现，可启用**批不变算子（Batch-Invariant Kernels）**固定归约路径；该机制会带来可观的吞吐开销（具体性能折损随模型、推理框架、硬件及工作负载而异，例如 Thinking Machines Lab 在其 Qwen3-8B &#x2F; vLLM 基准测试中报告了显著的吞吐下降）。</p>
+<p>若评测或强化学习训练要求严格可复现，可启用<strong>批不变算子（Batch-Invariant Kernels）</strong>固定归约路径；该机制会带来可观的吞吐开销（具体性能折损随模型、推理框架、硬件及工作负载而异，例如 Thinking Machines Lab 在其 Qwen3-8B &#x2F; vLLM 基准测试中报告了显著的吞吐下降）。</p>
 </details>
 
 <details class="alchemy-appendix" id="appendix-h">
