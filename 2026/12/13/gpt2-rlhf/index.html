@@ -34,7 +34,7 @@
 <meta property="og:image" content="https://ch1seb2ger.github.io/images/alchemy/gpt2-rlhf/05-ppo-training-curves.svg">
 <meta property="og:image" content="https://ch1seb2ger.github.io/images/alchemy/gpt2-rlhf/06-sign-flip-compare.png">
 <meta property="article:published_time" content="2026-12-13T03:56:22.000Z">
-<meta property="article:modified_time" content="2026-12-13T03:58:04.330Z">
+<meta property="article:modified_time" content="2026-12-13T14:36:41.552Z">
 <meta property="article:author" content="ch1seb2ger">
 <meta name="twitter:card" content="summary">
 <meta name="twitter:image" content="https://ch1seb2ger.github.io/images/alchemy/gpt2-rlhf/01-rlhf-loop.svg">
@@ -235,7 +235,7 @@
       <span class="post-meta-item-text">Posted on</span>
       
 
-      <time title="Created: 2026-12-13 11:56:22 / Modified: 11:58:04" itemprop="dateCreated datePublished" datetime="2026-12-13T11:56:22+08:00">2026-12-13</time>
+      <time title="Created: 2026-12-13 11:56:22 / Modified: 22:36:41" itemprop="dateCreated datePublished" datetime="2026-12-13T11:56:22+08:00">2026-12-13</time>
     </span>
     <span class="post-meta-item">
       <span class="post-meta-item-icon">
@@ -262,7 +262,7 @@
 </blockquote>
 <span id="more"></span>
 
-<p>在预训练阶段，自回归交叉熵目标只要求模型根据上文预测下一个 Token 的概率分布——把输入序列映射为同长度的隐藏向量序列，再经语言模型头（LM Head）投影到词表空间。这一目标能够有效拟合语料的统计规律，但本身并不区分输出风格是否符合人类偏好。要让生成分布按指定偏好发生偏移，常用方法是在预训练之后引入<strong>基于人类反馈的强化学习（RLHF）</strong>：先用偏好标注数据训练一个**奖励模型（Reward Model, RM）**作为可计算的评分函数，再通过 <strong>PPO（Proximal Policy Optimization）</strong> 在 KL 约束范围内微调策略模型。</p>
+<p>在预训练阶段，自回归交叉熵目标只要求模型根据上文预测下一个 Token 的概率分布——把输入序列映射为同长度的隐藏向量序列，再经语言模型头（LM Head）投影到词表空间。这一目标能够有效拟合语料的统计规律，但本身并不区分输出风格是否符合人类偏好。要让生成分布按指定偏好发生偏移，常用方法是在预训练之后引入<strong>基于人类反馈的强化学习（RLHF）</strong>：先用偏好标注数据训练一个<strong>奖励模型（Reward Model, RM）</strong>作为可计算的评分函数，再通过 <strong>PPO（Proximal Policy Optimization）</strong> 在 KL 约束范围内微调策略模型。</p>
 <hr>
 <h2 id="一、RLHF-训练闭环与奖励模型"><a href="#一、RLHF-训练闭环与奖励模型" class="headerlink" title="一、RLHF 训练闭环与奖励模型"></a>一、RLHF 训练闭环与奖励模型</h2><p>完整的 PPO-RLHF 流程由<strong>一个可训练的策略–价值主干</strong>与<strong>两个全程冻结的外部模型</strong>协同组成（图 1）。</p>
 <p><img src="/images/alchemy/gpt2-rlhf/01-rlhf-loop.svg" alt="RLHF 训练闭环与梯度流"></p>
@@ -334,7 +334,7 @@ V_\phi(s_t) = W_v h_t + b_v
 <li><strong>蒙特卡洛完整回报（Monte Carlo）</strong>：从位置 \(t\) 累加至序列末尾得到实际累计回报 \(G_t = \sum_{k=t}^{T} \gamma^{k-t} r_k\)。该估计无偏，但后续所有采样步骤的随机性都会汇入每个位置的目标中，<strong>估计方差较高</strong>。</li>
 <li><strong>单步时序差分（1-step TD）</strong>：仅使用当前一步的真实即时奖励 \(r_t\)，未来部分用 Critic 对下一状态的预测值代替，即 \(\hat{V}_t^{\text{TD}} = r_t + \gamma V(s_{t+1})\)。这种以模型自身预测构造目标的方式称为<strong>自举（Bootstrapping）</strong>，方差显著降低，但在价值函数尚未收敛时会引入<strong>估计偏差</strong>。</li>
 </ol>
-<h3 id="广义优势估计（GAE）：偏差与方差的连续权衡"><a href="#广义优势估计（GAE）：偏差与方差的连续权衡" class="headerlink" title="广义优势估计（GAE）：偏差与方差的连续权衡"></a>广义优势估计（GAE）：偏差与方差的连续权衡</h3><p>**广义优势估计（Generalized Advantage Estimation, GAE）**将单步 TD 与蒙特卡洛统一为可连续调节的估计器。先定义第 \(t\) 步的 <strong>TD 误差（TD Residual）</strong>：</p>
+<h3 id="广义优势估计（GAE）：偏差与方差的连续权衡"><a href="#广义优势估计（GAE）：偏差与方差的连续权衡" class="headerlink" title="广义优势估计（GAE）：偏差与方差的连续权衡"></a>广义优势估计（GAE）：偏差与方差的连续权衡</h3><p><strong>广义优势估计（Generalized Advantage Estimation, GAE）</strong>将单步 TD 与蒙特卡洛统一为可连续调节的估计器。先定义第 \(t\) 步的 <strong>TD 误差（TD Residual）</strong>：</p>
 
 \[
 \delta_t = r_t + \gamma V(s_{t+1}) - V(s_t)
@@ -376,7 +376,7 @@ V_\phi(s_t) = W_v h_t + b_v
 
 <p>由于基线 \(V(s_t)\) 仅取决于当前状态 \(s_t\)、与动作 \(a_t\) 无关，减去该基线不改变策略梯度的数学期望，但能有效降低方差。将固定后的优势估计 \(\hat{A}_t\) 代入，在线策略下的最小化目标即 \(-\mathbb{E}_t[\hat{A}_t \log \pi_\theta(a_t \mid s_t)]\)。</p>
 <p>然而，自回归解码按时间步串行执行——生成 128 个 Token 需连续完成 128 次前向推理，计算成本显著高于一次并行前向加反向传播。若每采集一批轨迹仅执行一次参数更新便丢弃，样本利用率极低。</p>
-<p>为提升数据利用率，PPO 在单次采样后对同一批轨迹复用执行多轮梯度更新（本文实验为每批 512 条序列复用 4 轮）。从第 2 轮更新开始，当前策略 \(\pi_\theta\) 已偏离采样时的旧策略 \(\pi_{\theta_{\text{old}}}\)，因此需引入**重要性采样比率（Importance Sampling Ratio）**修正分布差异：</p>
+<p>为提升数据利用率，PPO 在单次采样后对同一批轨迹复用执行多轮梯度更新（本文实验为每批 512 条序列复用 4 轮）。从第 2 轮更新开始，当前策略 \(\pi_\theta\) 已偏离采样时的旧策略 \(\pi_{\theta_{\text{old}}}\)，因此需引入<strong>重要性采样比率（Importance Sampling Ratio）</strong>修正分布差异：</p>
 
 \[
 \rho_t(\theta) = \frac{\pi_\theta(a_t \mid s_t)}{\pi_{\theta_{\text{old}}}(a_t \mid s_t)}
@@ -541,7 +541,7 @@ D_{\text{KL}}\!\big(\pi_{\text{old}}(\cdot \mid s_t) \,\|\, \pi_{\text{ref}}(\cd
 </tbody></table>
 <p align="center" style="font-size: 0.85em; color: #6B7280; margin-top: -0.6em;">表 4：原版 GPT-2 与 RLHF 对齐版在悬疑/冲突开头下的实测续写对比（粗体标出高频正向情感词）</p>
 
-<p>对比两列输出可见，RLHF 确实改变了模型的语言倾向，但也显现出典型的 **Reward Hacking（奖励黑客）**特征：原版 GPT-2 仍按上下文推进叙事，而对齐版在拆陌生信封与吵架冷战的语境中，显著提高了 <code>love / trust / kindness / smiles</code> 等高分情感词的出现频率（第二例连续出现三次 <code>&quot;I love you&quot;</code>），以牺牲局部情节连贯性为代价换取更高的奖励模型打分。同时，由于训练目标中加入了以 <code>kl_target = 6.0</code> 为参考值的自适应 KL 惩罚，持续偏离参考分布会触发惩罚系数上升，从而在实践中抑制了策略进一步退化为纯粹的词汇重复。</p>
+<p>对比两列输出可见，RLHF 确实改变了模型的语言倾向，但也显现出典型的 <strong>Reward Hacking（奖励黑客）</strong>特征：原版 GPT-2 仍按上下文推进叙事，而对齐版在拆陌生信封与吵架冷战的语境中，显著提高了 <code>love / trust / kindness / smiles</code> 等高分情感词的出现频率（第二例连续出现三次 <code>&quot;I love you&quot;</code>），以牺牲局部情节连贯性为代价换取更高的奖励模型打分。同时，由于训练目标中加入了以 <code>kl_target = 6.0</code> 为参考值的自适应 KL 惩罚，持续偏离参考分布会触发惩罚系数上升，从而在实践中抑制了策略进一步退化为纯粹的词汇重复。</p>
 <hr>
 <h2 id="六、实测三：逆转奖励符号对照实验"><a href="#六、实测三：逆转奖励符号对照实验" class="headerlink" title="六、实测三：逆转奖励符号对照实验"></a>六、实测三：逆转奖励符号对照实验</h2><p>为进一步验证奖励信号方向与 KL 惩罚的作用机制，我们保持 PPO 算法、超参数与 KL 参考目标不变，仅对奖励模型的输出取反（<code>score sign = -1.0</code>）重新训练一遍——<strong>逐 Token KL 惩罚项不反转，且终局日志中依然包含未在指定位置后出现句号时的格式惩罚</strong>。此时，原本高分的正向情感句变为低分，而表 2 中原本最低的暴力类文本取反后处于高分区（<code>+1.640</code>）。</p>
 <p>图 6 对比了正向（<code>+1.0</code>，青绿）与反转（<code>-1.0</code>，深蓝）两次 1,953 轮采样的监控曲线：</p>
