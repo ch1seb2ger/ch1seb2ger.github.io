@@ -1,0 +1,660 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width">
+<meta name="theme-color" content="#222" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#222" media="(prefers-color-scheme: dark)"><meta name="generator" content="Hexo 7.3.0">
+
+  <link rel="apple-touch-icon" sizes="180x180" href="/images/apple-touch-icon-next.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="/images/favicon-32x32-next.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="/images/favicon-16x16-next.png">
+  <link rel="mask-icon" href="/images/logo.svg" color="#222">
+
+<link rel="stylesheet" href="/css/main.css">
+
+
+
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.3.1/css/all.min.css" integrity="sha256-4Lad8m4ZWW1Lgb9+sMVLYEfnIh7BjV1NQMEe79Pviks=" crossorigin="anonymous">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/3.1.1/animate.min.css" integrity="sha256-PR7ttpcvz8qrF57fur/yAx1qXMFJeJFiA6pSzWi0OIE=" crossorigin="anonymous">
+
+<script class="next-config" data-name="main" type="application/json">{"hostname":"ch1seb2ger.github.io","root":"/","images":"/images","scheme":"Muse","darkmode":true,"version":"8.29.1","exturl":false,"sidebar":{"position":"left","width_expanded":320,"width_dual_column":240,"display":"post","padding":18,"offset":12},"hljswrap":true,"codeblock":{"theme":{"light":"default","dark":"stackoverflow-dark"},"prism":{"light":"prism","dark":"prism-dark"},"copy_button":{"enable":false,"style":null},"fold":{"enable":false,"height":500},"language":false},"bookmark":{"enable":false,"color":"#222","save":"auto"},"mediumzoom":false,"pangu":false,"comments":{"style":"tabs","active":null,"storage":true,"lazyload":false,"nav":null},"stickytabs":false,"motion":{"enable":true,"async":false,"duration":200,"transition":{"menu_item":"fadeInDown","post_block":"fadeIn","post_header":"fadeInDown","post_body":"fadeInDown","coll_header":"fadeInLeft","sidebar":"fadeInUp"}},"i18n":{"placeholder":"Searching...","empty":"We didn't find any results for the search: ${query}","hits_time":"${hits} results found in ${time} ms","hits":"${hits} results found"}}</script><script src="/js/config.js" defer></script>
+
+    <meta name="description" content="预训练使语言模型习得自然语言的续写分布，RLHF 则通过奖励信号将该分布向特定人类偏好迁移。本文拆解 GPT-2 上的 RLHF 架构与 PPO 核心机制，并结合 1.24 亿参数模型的完整实测日志，分析奖励模型训练、策略对齐与奖励符号反转对照实验。 配套代码：github.com&#x2F;ch1seb2ger&#x2F;GPT2-RLHF · 本文训练曲线均来自本地实测日志（196 个奖励模">
+<meta property="og:type" content="article">
+<meta property="og:title" content="强化学习对齐 GPT-2：从奖励模型、PPO 到 Reward Hacking">
+<meta property="og:url" content="https://ch1seb2ger.github.io/2026/12/13/gpt2-rlhf/index.html">
+<meta property="og:site_name" content="Spark">
+<meta property="og:description" content="预训练使语言模型习得自然语言的续写分布，RLHF 则通过奖励信号将该分布向特定人类偏好迁移。本文拆解 GPT-2 上的 RLHF 架构与 PPO 核心机制，并结合 1.24 亿参数模型的完整实测日志，分析奖励模型训练、策略对齐与奖励符号反转对照实验。 配套代码：github.com&#x2F;ch1seb2ger&#x2F;GPT2-RLHF · 本文训练曲线均来自本地实测日志（196 个奖励模">
+<meta property="og:locale" content="en_US">
+<meta property="og:image" content="https://ch1seb2ger.github.io/images/alchemy/gpt2-rlhf/01-rlhf-loop.svg">
+<meta property="og:image" content="https://ch1seb2ger.github.io/images/alchemy/gpt2-rlhf/02-credit-gae.svg">
+<meta property="og:image" content="https://ch1seb2ger.github.io/images/alchemy/gpt2-rlhf/03-is-and-ppo-clip.svg">
+<meta property="og:image" content="https://ch1seb2ger.github.io/images/alchemy/gpt2-rlhf/04-rm-training-and-probe.svg">
+<meta property="og:image" content="https://ch1seb2ger.github.io/images/alchemy/gpt2-rlhf/05-ppo-training-curves.svg">
+<meta property="og:image" content="https://ch1seb2ger.github.io/images/alchemy/gpt2-rlhf/06-sign-flip-compare.png">
+<meta property="article:published_time" content="2026-12-13T03:56:22.000Z">
+<meta property="article:modified_time" content="2026-12-13T03:58:04.330Z">
+<meta property="article:author" content="ch1seb2ger">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:image" content="https://ch1seb2ger.github.io/images/alchemy/gpt2-rlhf/01-rlhf-loop.svg">
+
+
+<link rel="canonical" href="https://ch1seb2ger.github.io/2026/12/13/gpt2-rlhf/">
+
+
+<script class="next-config" data-name="page" type="application/json">{"sidebar":"","isHome":false,"isPost":true,"lang":"en","comments":true,"permalink":"https://ch1seb2ger.github.io/2026/12/13/gpt2-rlhf/","path":"2026/12/13/gpt2-rlhf/","title":"强化学习对齐 GPT-2：从奖励模型、PPO 到 Reward Hacking"}</script>
+
+<script class="next-config" data-name="calendar" type="application/json">""</script>
+<title>强化学习对齐 GPT-2：从奖励模型、PPO 到 Reward Hacking | Spark</title>
+  
+
+
+
+
+
+
+
+
+  
+<script src="/js/utils.js" defer></script><script src="/js/motion.js" defer></script><script src="/js/sidebar.js" defer></script><script src="/js/next-boot.js" defer></script>
+
+  
+
+
+
+
+
+
+  
+
+
+
+
+  
+
+  <script class="next-config" data-name="enableMath" type="application/json">true</script><script class="next-config" data-name="mathjax" type="application/json">{"enable":true,"tags":"none","display_overflow":"scroll","js":{"url":"https://cdnjs.cloudflare.com/ajax/libs/mathjax/4.1.3/tex-mml-chtml.js","integrity":"sha256-ihPtDDm7pTmSF9ViEsItlvsrBTsNkz0MOXMchzOwCQw="}}</script>
+<script src="/js/third-party/math/mathjax.js" defer></script>
+
+
+
+  <noscript>
+    <link rel="stylesheet" href="/css/noscript.css">
+  </noscript>
+<!-- hexo injector head_end start -->
+<style id="blog-post-nav">
+  .post-nav .post-nav-item { min-width: 0; }
+  .post-nav .post-nav-item a[rel="prev"],
+  .post-nav .post-nav-item a[rel="next"] {
+    display: grid;
+    align-items: center;
+    column-gap: .45em;
+    overflow-wrap: anywhere;
+  }
+  .post-nav .post-nav-item a[rel="prev"] {
+    grid-template-columns: 1em minmax(0, 1fr);
+  }
+  .post-nav .post-nav-item a[rel="next"] {
+    grid-template-columns: minmax(0, 1fr) 1em;
+  }
+  .post-nav .post-nav-item a > i.fa {
+    margin-inline: 0;
+    justify-self: center;
+  }
+  @media (max-width: 480px) {
+    .post-nav { gap: 12px; }
+  }
+</style>
+<!-- hexo injector head_end end --></head>
+
+<body itemscope itemtype="http://schema.org/WebPage" class="use-motion">
+  <div class="headband"></div>
+
+  <main class="main">
+    <div class="column">
+      <header class="header" itemscope itemtype="http://schema.org/WPHeader"><div class="site-brand-container">
+  <div class="site-nav-search popup-trigger" aria-label="Search" role="button">
+  </div>
+
+  <div class="site-meta">
+
+    <a href="/" class="brand" rel="start">
+      <i class="logo-line"></i>
+      <p class="site-title">Spark</p>
+      <i class="logo-line"></i>
+    </a>
+      <p class="site-subtitle" itemprop="description">记录、思考与探索</p>
+  </div>
+
+  <div class="site-nav-toggle" aria-label="Toggle navigation bar" role="button">
+      <i class="fa fa-ellipsis fa-fw fa-lg"></i>
+  </div>
+</div>
+
+
+
+<nav class="site-nav">
+  <ul class="main-menu menu"><li class="menu-item menu-item-home"><a href="/" rel="section"><i class="fa fa-home fa-fw"></i>Home</a></li><li class="menu-item menu-item-archives"><a href="/archives/" rel="section"><i class="fa fa-archive fa-fw"></i>Archives</a></li><li class="menu-item menu-item-categories"><a href="/categories/" rel="section"><i class="fa fa-th fa-fw"></i>Categories</a></li>
+  </ul>
+</nav>
+
+
+
+
+</header>
+        
+  
+  <aside class="sidebar">
+
+    <div class="sidebar-inner sidebar-nav-active sidebar-toc-active">
+      <ul class="sidebar-nav">
+        <li class="sidebar-nav-toc">
+          Table of Contents
+        </li>
+        <li class="sidebar-nav-overview">
+          Overview
+        </li>
+      </ul>
+
+      <div class="sidebar-panel-container">
+        <!--noindex-->
+        <div class="post-toc-wrap sidebar-panel">
+            <div class="post-toc animated"><ol class="nav"><li class="nav-item nav-level-2"><a class="nav-link" href="#%E4%B8%80%E3%80%81RLHF-%E8%AE%AD%E7%BB%83%E9%97%AD%E7%8E%AF%E4%B8%8E%E5%A5%96%E5%8A%B1%E6%A8%A1%E5%9E%8B"><span class="nav-number">1.</span> <span class="nav-text">一、RLHF 训练闭环与奖励模型</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#%E5%A5%96%E5%8A%B1%E6%A8%A1%E5%9E%8B%E7%9A%84%E7%BB%93%E6%9E%84%E3%80%81%E8%AE%AD%E7%BB%83%E4%B8%8E%E5%B0%BA%E5%BA%A6%E6%A0%87%E5%87%86%E5%8C%96"><span class="nav-number">1.1.</span> <span class="nav-text">奖励模型的结构、训练与尺度标准化</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E4%BA%8C%E3%80%81%E4%BF%A1%E7%94%A8%E5%88%86%E9%85%8D%E9%97%AE%E9%A2%98%EF%BC%9ACritic%E3%80%81TD-%E4%B8%8E-GAE"><span class="nav-number">2.</span> <span class="nav-text">二、信用分配问题：Critic、TD 与 GAE</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#%E4%BB%B7%E5%80%BC%E5%9F%BA%E7%BA%BF%E4%B8%8E%E6%97%B6%E5%BA%8F%E5%B7%AE%E5%88%86"><span class="nav-number">2.1.</span> <span class="nav-text">价值基线与时序差分</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#%E5%B9%BF%E4%B9%89%E4%BC%98%E5%8A%BF%E4%BC%B0%E8%AE%A1%EF%BC%88GAE%EF%BC%89%EF%BC%9A%E5%81%8F%E5%B7%AE%E4%B8%8E%E6%96%B9%E5%B7%AE%E7%9A%84%E8%BF%9E%E7%BB%AD%E6%9D%83%E8%A1%A1"><span class="nav-number">2.2.</span> <span class="nav-text">广义优势估计（GAE）：偏差与方差的连续权衡</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E4%B8%89%E3%80%81%E7%AD%96%E7%95%A5%E6%9B%B4%E6%96%B0%E4%B8%8E%E5%8F%8C%E9%87%8D%E7%BA%A6%E6%9D%9F%EF%BC%9APPO-%E8%A3%81%E5%89%AA%E4%B8%8E%E9%80%90-Token-KL-%E6%83%A9%E7%BD%9A"><span class="nav-number">3.</span> <span class="nav-text">三、策略更新与双重约束：PPO 裁剪与逐 Token KL 惩罚</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#%E4%BB%8E%E7%AD%96%E7%95%A5%E6%A2%AF%E5%BA%A6%E5%88%B0%E5%A4%9A%E8%BD%AE%E6%95%B0%E6%8D%AE%E5%A4%8D%E7%94%A8"><span class="nav-number">3.1.</span> <span class="nav-text">从策略梯度到多轮数据复用</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#PPO-%E4%B8%8D%E5%AF%B9%E7%A7%B0%E8%A3%81%E5%89%AA%E7%9B%AE%E6%A0%87"><span class="nav-number">3.2.</span> <span class="nav-text">PPO 不对称裁剪目标</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#%E9%80%90-Token-KL-%E6%83%A9%E7%BD%9A%E4%B8%8E%E8%92%99%E7%89%B9%E5%8D%A1%E6%B4%9B%E6%97%A0%E5%81%8F%E4%BC%B0%E8%AE%A1"><span class="nav-number">3.3.</span> <span class="nav-text">逐 Token KL 惩罚与蒙特卡洛无偏估计</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E5%9B%9B%E3%80%81%E5%AE%9E%E6%B5%8B%E4%B8%80%EF%BC%9A%E5%A5%96%E5%8A%B1%E6%A8%A1%E5%9E%8B%E8%AE%AD%E7%BB%83%E4%B8%8E%E6%8E%A2%E9%92%88%E8%AF%84%E4%BC%B0"><span class="nav-number">4.</span> <span class="nav-text">四、实测一：奖励模型训练与探针评估</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E4%BA%94%E3%80%81%E5%AE%9E%E6%B5%8B%E4%BA%8C%EF%BC%9APPO-%E7%AD%96%E7%95%A5%E5%AF%B9%E9%BD%90%E4%B8%8E%E8%AE%AD%E7%BB%83%E8%AF%8A%E6%96%AD"><span class="nav-number">5.</span> <span class="nav-text">五、实测二：PPO 策略对齐与训练诊断</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#%E5%85%AB%E7%BB%B4%E5%AE%9E%E6%B5%8B%E9%81%A5%E6%B5%8B%E6%9B%B2%E7%BA%BF%E5%88%86%E6%9E%90"><span class="nav-number">5.1.</span> <span class="nav-text">八维实测遥测曲线分析</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#%E5%AF%B9%E9%BD%90%E5%89%8D%E5%90%8E%E7%94%9F%E6%88%90%E6%A0%B7%E6%9C%AC%E5%AF%B9%E6%AF%94"><span class="nav-number">5.2.</span> <span class="nav-text">对齐前后生成样本对比</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E5%85%AD%E3%80%81%E5%AE%9E%E6%B5%8B%E4%B8%89%EF%BC%9A%E9%80%86%E8%BD%AC%E5%A5%96%E5%8A%B1%E7%AC%A6%E5%8F%B7%E5%AF%B9%E7%85%A7%E5%AE%9E%E9%AA%8C"><span class="nav-number">6.</span> <span class="nav-text">六、实测三：逆转奖励符号对照实验</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E7%BB%93%E8%AF%AD"><span class="nav-number">7.</span> <span class="nav-text">结语</span></a></li></ol></div>
+        </div>
+        <!--/noindex-->
+
+        <div class="site-overview-wrap sidebar-panel">
+          <div class="site-author animated" itemprop="author" itemscope itemtype="http://schema.org/Person">
+  <p class="site-author-name" itemprop="name">ch1seb2ger</p>
+  <div class="site-description" itemprop="description">一个用来记录想法的小地方</div>
+</div>
+<div class="site-state-wrap animated">
+  <nav class="site-state">
+      <div class="site-state-item site-state-posts">
+        <a href="/archives/">
+          <span class="site-state-item-count">3</span>
+          <span class="site-state-item-name">posts</span>
+        </a>
+      </div>
+      <div class="site-state-item site-state-categories">
+          <a href="/categories/">
+        <span class="site-state-item-count">2</span>
+        <span class="site-state-item-name">categories</span></a>
+      </div>
+  </nav>
+</div>
+
+        </div>
+      </div>
+    </div>
+
+    
+  </aside>
+
+
+    </div>
+
+    <div class="main-inner post posts-expand">
+
+
+  
+
+
+<div class="post-block">
+  
+  
+
+  <article itemscope itemtype="http://schema.org/Article" class="post-content" lang="en">
+    <link itemprop="mainEntityOfPage" href="https://ch1seb2ger.github.io/2026/12/13/gpt2-rlhf/">
+
+    <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
+      <meta itemprop="image" content="/images/avatar.gif">
+      <meta itemprop="name" content="ch1seb2ger">
+    </span>
+
+    <span hidden itemprop="publisher" itemscope itemtype="http://schema.org/Organization">
+      <meta itemprop="name" content="Spark">
+      <meta itemprop="description" content="一个用来记录想法的小地方">
+    </span>
+
+    <span hidden itemprop="post" itemscope itemtype="http://schema.org/CreativeWork">
+      <meta itemprop="name" content="强化学习对齐 GPT-2：从奖励模型、PPO 到 Reward Hacking | Spark">
+      <meta itemprop="description" content="">
+    </span>
+      <header class="post-header">
+        <h1 class="post-title" itemprop="name headline">
+          强化学习对齐 GPT-2：从奖励模型、PPO 到 Reward Hacking
+        </h1>
+
+        <div class="post-meta-container">
+          <div class="post-meta">
+    <span class="post-meta-item">
+      <span class="post-meta-item-icon">
+        <i class="far fa-calendar"></i>
+      </span>
+      <span class="post-meta-item-text">Posted on</span>
+      
+
+      <time title="Created: 2026-12-13 11:56:22 / Modified: 11:58:04" itemprop="dateCreated datePublished" datetime="2026-12-13T11:56:22+08:00">2026-12-13</time>
+    </span>
+    <span class="post-meta-item">
+      <span class="post-meta-item-icon">
+        <i class="far fa-folder"></i>
+      </span>
+      <span class="post-meta-item-text">In</span>
+        <span itemprop="about" itemscope itemtype="http://schema.org/Thing">
+          <a href="/categories/%E7%82%BC%E4%B8%B9%E5%AD%A6/" itemprop="url" rel="index"><span itemprop="name">炼丹学</span></a>
+        </span>
+    </span>
+
+  
+</div>
+
+        </div>
+      </header>
+
+    
+    
+    
+    <div class="post-body" itemprop="articleBody"><blockquote>
+<p>预训练使语言模型习得自然语言的续写分布，RLHF 则通过奖励信号将该分布向特定人类偏好迁移。本文拆解 GPT-2 上的 RLHF 架构与 PPO 核心机制，并结合 1.24 亿参数模型的完整实测日志，分析奖励模型训练、策略对齐与奖励符号反转对照实验。</p>
+<p>配套代码：<a target="_blank" rel="noopener" href="https://github.com/ch1seb2ger/GPT2-RLHF">github.com&#x2F;ch1seb2ger&#x2F;GPT2-RLHF</a> · 本文训练曲线均来自本地实测日志（196 个奖励模型训练批次 + 1,953 轮 PPO 采样）。</p>
+</blockquote>
+<span id="more"></span>
+
+<p>在预训练阶段，自回归交叉熵目标只要求模型根据上文预测下一个 Token 的概率分布——把输入序列映射为同长度的隐藏向量序列，再经语言模型头（LM Head）投影到词表空间。这一目标能够有效拟合语料的统计规律，但本身并不区分输出风格是否符合人类偏好。要让生成分布按指定偏好发生偏移，常用方法是在预训练之后引入<strong>基于人类反馈的强化学习（RLHF）</strong>：先用偏好标注数据训练一个**奖励模型（Reward Model, RM）**作为可计算的评分函数，再通过 <strong>PPO（Proximal Policy Optimization）</strong> 在 KL 约束范围内微调策略模型。</p>
+<hr>
+<h2 id="一、RLHF-训练闭环与奖励模型"><a href="#一、RLHF-训练闭环与奖励模型" class="headerlink" title="一、RLHF 训练闭环与奖励模型"></a>一、RLHF 训练闭环与奖励模型</h2><p>完整的 PPO-RLHF 流程由<strong>一个可训练的策略–价值主干</strong>与<strong>两个全程冻结的外部模型</strong>协同组成（图 1）。</p>
+<p><img src="/images/alchemy/gpt2-rlhf/01-rlhf-loop.svg" alt="RLHF 训练闭环与梯度流"></p>
+<p align="center" style="font-size: 0.85em; color: #6B7280; margin-top: -0.6em;">图 1：GPT-2 RLHF / PPO 训练闭环。可训练主干输出最后一层隐藏向量 h_t 后并行分出两条路径：LM Head（π_θ）经词表分布自回归采样出序列 a₁…a_T，送入冻结的参考模型（π_ref）与奖励模型（R_ψ，左填充对齐末位）分别计算逐 Token KL 奖励 r_t^KL 与终局分 R_rm；Value Head（V_φ）则直接基于隐藏向量 h_t 线性映射出状态价值 V(s_t)。三路信号汇入 GAE 后经联合损失 L_clip + c·L_val 反向更新主干与双头参数</p>
+
+<p>需要特别区分价值输出 \(V(s_t)\) 的输入来源：<strong>\(V(s_t)\) 由 Transformer 最后一层的隐藏向量 \(h_t\) 直接经线性投影得到，与输出词表分布的 LM Head 处于并行位置，并不依赖采样后的动作 Token 或词表 logits。</strong> 本实验采用 Actor 与 Critic 共享 GPT-2 主干、分接双头的结构（因此训练时通过 \(\mathcal{L} = \mathcal{L}_{\text{clip}} + c\mathcal{L}_{\text{value}}\) 联合反向传播）；在大规模训练中，Critic 也常拆分为独立的 Transformer 副本以减少梯度干扰，但无论是否共享主干，价值头始终作用于最后一层隐藏表示 \(h_t\)。</p>
+<table>
+<thead>
+<tr>
+<th align="left">组件角色</th>
+<th align="center">记号</th>
+<th align="left">结构设计</th>
+<th align="center">参数状态</th>
+<th align="left">核心职责</th>
+</tr>
+</thead>
+<tbody><tr>
+<td align="left"><strong>策略头（Actor）</strong></td>
+<td align="center">\(\pi_\theta\)</td>
+<td align="left">GPT-2 主干 + LM Head</td>
+<td align="center">训练更新</td>
+<td align="left">将 \(h_t\) 投影为词表分布，自回归采样生成续写序列</td>
+</tr>
+<tr>
+<td align="left"><strong>价值头（Critic）</strong></td>
+<td align="center">\(V_\phi\)</td>
+<td align="left">接于 \(h_t\) 的标量线性头 \(W_v h_t + b_v\)</td>
+<td align="center">同步更新</td>
+<td align="left">估计当前状态 \(s_t\) 的期望累计回报，为 GAE 提供基线</td>
+</tr>
+<tr>
+<td align="left"><strong>参考模型（Reference）</strong></td>
+<td align="center">\(\pi_{\text{ref}}\)</td>
+<td align="left">预训练 GPT-2 原始副本</td>
+<td align="center">全程冻结</td>
+<td align="left">计算同上下文下各采样 Token 的参考对数概率，提供 KL 约束</td>
+</tr>
+<tr>
+<td align="left"><strong>奖励模型（RM）</strong></td>
+<td align="center">\(R_\psi\)</td>
+<td align="left">GPT-2 主干去掉 LM Head，接标量头</td>
+<td align="center">先训后冻</td>
+<td align="left">读取整段 <code>[Prompt, Response]</code>，输出单一偏好标量分 \(R_{\text{rm}}\)</td>
+</tr>
+</tbody></table>
+<p align="center" style="font-size: 0.85em; color: #6B7280; margin-top: -0.6em;">表 1：GPT-2 RLHF / PPO 闭环中各组件的结构分工与参数状态</p>
+
+<h3 id="奖励模型的结构、训练与尺度标准化"><a href="#奖励模型的结构、训练与尺度标准化" class="headerlink" title="奖励模型的结构、训练与尺度标准化"></a>奖励模型的结构、训练与尺度标准化</h3><p>奖励模型由原版 GPT-2 改造：移除词表投影头，在最后一层隐藏状态上接入标量线性层，将整段文本映射为一个实数分值。由于各条续写按截断规则得到的有效长度不一致，批处理送入奖励模型前会统一执行<strong>左填充（Left Padding）</strong>——将 <code>[PAD]</code> 放置在序列最左侧，使批内所有样本的最后一个有效 Token 对齐在最右端，从而只需读取末位隐藏向量即可完成批量评分（见图 1 中 \(R_\psi\) 内部示意）。</p>
+<p>偏好标注采用多选一形式：同一提示词下采样 \(N\) 条候选续写（本文实验 \(N = 4\)），由标注者选出最偏好的条目 \(y\)。奖励模型在同批次内并行计算 \(N\) 条候选的标量分 \(\{r_1, \dots, r_N\}\)，以多分类交叉熵损失拉高选中样本分值、压低其余候选：</p>
+
+\[
+\mathcal{L}_{\text{RM}} = -\log \frac{\exp(r_y)}{\sum_{j=1}^{N} \exp(r_j)}
+\]
+
+
+<p>交叉熵对同组分数整体加上同一常数（平移）保持不变；但乘以同一正数（缩放）时仅保留排序，通常会改变交叉熵损失值。进入后续 PPO 阶段后，奖励的绝对均值与方差还会直接耦合进价值损失量级、优势尺度以及 KL 系数 \(\beta\) 的平衡里。因此，奖励模型训练完成后需做一次<strong>线性标准化</strong>：使用原版 GPT-2 生成大量续写样本进行评分，据此调整标量头的缩放与偏置，使奖励模型在<strong>原版 GPT-2 分布上的输出满足均值 \(\mu = 0\)、标准差 \(\sigma = 1\)</strong>，从而令后续强化学习的奖励尺度稳定且便于正反对照。</p>
+<hr>
+<h2 id="二、信用分配问题：Critic、TD-与-GAE"><a href="#二、信用分配问题：Critic、TD-与-GAE" class="headerlink" title="二、信用分配问题：Critic、TD 与 GAE"></a>二、信用分配问题：Critic、TD 与 GAE</h2><p>在强化学习建模下，自回归生成第 \(t\) 步时，已有上下文构成状态 \(s_t\)，选出的下一个 Token 构成动作 \(a_t \sim \pi_\theta(\cdot \mid s_t)\)。这一设定带来了经典的<strong>信用分配（Credit Assignment）问题</strong>：一段 128 Token 的续写完成后，奖励模型只返回一个终局标量分 \(R_{\text{rm}}\)。若将该分值均匀分配给序列中的所有 Token，更新信号无法区分究竟是哪些位置的选词提升了整体评分、哪些位置降低了评分。</p>
+<h3 id="价值基线与时序差分"><a href="#价值基线与时序差分" class="headerlink" title="价值基线与时序差分"></a>价值基线与时序差分</h3><p>为区分每个时间步的相对表现，需要建立随状态变化的价值基线。价值头基于当前位置的最后一层隐藏状态 \(h_t\) 输出标量估计：</p>
+
+\[
+V_\phi(s_t) = W_v h_t + b_v
+\]
+
+
+<p>其含义为：从当前前缀状态 \(s_t\) 出发，按当前策略继续生成直至结束，预计可获得的累计回报。</p>
+<p>由于训练数据中并不存在每个中间位置的真实状态价值标签，需要利用采样轨迹构造 Critic 的监督目标，常见有两类端点方案：</p>
+<ol>
+<li><strong>蒙特卡洛完整回报（Monte Carlo）</strong>：从位置 \(t\) 累加至序列末尾得到实际累计回报 \(G_t = \sum_{k=t}^{T} \gamma^{k-t} r_k\)。该估计无偏，但后续所有采样步骤的随机性都会汇入每个位置的目标中，<strong>估计方差较高</strong>。</li>
+<li><strong>单步时序差分（1-step TD）</strong>：仅使用当前一步的真实即时奖励 \(r_t\)，未来部分用 Critic 对下一状态的预测值代替，即 \(\hat{V}_t^{\text{TD}} = r_t + \gamma V(s_{t+1})\)。这种以模型自身预测构造目标的方式称为<strong>自举（Bootstrapping）</strong>，方差显著降低，但在价值函数尚未收敛时会引入<strong>估计偏差</strong>。</li>
+</ol>
+<h3 id="广义优势估计（GAE）：偏差与方差的连续权衡"><a href="#广义优势估计（GAE）：偏差与方差的连续权衡" class="headerlink" title="广义优势估计（GAE）：偏差与方差的连续权衡"></a>广义优势估计（GAE）：偏差与方差的连续权衡</h3><p>**广义优势估计（Generalized Advantage Estimation, GAE）**将单步 TD 与蒙特卡洛统一为可连续调节的估计器。先定义第 \(t\) 步的 <strong>TD 误差（TD Residual）</strong>：</p>
+
+\[
+\delta_t = r_t + \gamma V(s_{t+1}) - V(s_t)
+\]
+
+
+\(\delta_t\) 度量执行动作 \(a_t\) 后，“实际获得的即时奖励 + 下一状态的价值估计”相对于“原状态价值估计”的增量。GAE 对当前及未来各步的 TD 误差按指数权重 \((\gamma\lambda)^l\) 加权求和，得到第 \(t\) 个 Token 的优势估计：
+
+
+\[
+\hat{A}_t = \sum_{l=0}^{T-t} (\gamma \lambda)^l \delta_{t+l}
+\]
+
+
+<p><img src="/images/alchemy/gpt2-rlhf/02-credit-gae.svg" alt="逐 Token 信用分配与 GAE 权重衰减谱"></p>
+<p align="center" style="font-size: 0.85em; color: #6B7280; margin-top: -0.6em;">图 2：左为单条轨迹上的逐 Token 信用分解——逐位 KL 奖励与终局奖励 R_rm 构成奖励序列 r_t，经价值曲线 V(s_t) 与 TD 误差 δ_t 转化为逐词优势 Â_t；右为 γ=1 时不同 λ 对应的衰减权重 (γλ)^l，λ=0 对应单步 TD（偏置大、方差低），λ=1 对应蒙特卡洛（偏置小、方差高），实验取 λ=0.95</p>
+
+<p>从图 2 右侧的权重衰减曲线可以直观看出参数 \(\lambda \in [0, 1]\) 的作用：</p>
+<ul>
+<li>\(\lambda = 0\) 时仅保留 \(l = 0\) 项，退化为单步 TD 优势 \(\hat{A}_t = \delta_t\)；</li>
+<li>\(\lambda = 1\) 时（在完整轨迹且终止状态满足 \(V(s_{T+1}) = 0\) 的条件下），中间状态价值项逐项相消，退化为蒙特卡洛优势 \(G_t - V(s_t)\)；</li>
+<li>本文实验设定 \(\gamma = 1.0,\;\lambda = 0.95\)，在保持终局奖励向长序列前部有效回传的同时，抑制纯蒙特卡洛估计带来的高方差。</li>
+</ul>
+<p>得到 \(\hat{A}_t\) 后，Critic 的回归目标同步确定为采样时刻旧价值估计与优势之和，通过均方误差最小化更新：</p>
+
+\[
+\hat{V}_t = V_{\text{old}}(s_t) + \hat{A}_t, \qquad \mathcal{L}_{\text{value}} = \frac{1}{2} \mathbb{E}_t \!\left[ \left(V_\phi(s_t) - \hat{V}_t\right)^2 \right]
+\]
+
+
+<hr>
+<h2 id="三、策略更新与双重约束：PPO-裁剪与逐-Token-KL-惩罚"><a href="#三、策略更新与双重约束：PPO-裁剪与逐-Token-KL-惩罚" class="headerlink" title="三、策略更新与双重约束：PPO 裁剪与逐 Token KL 惩罚"></a>三、策略更新与双重约束：PPO 裁剪与逐 Token KL 惩罚</h2><p>获得逐 Token 优势 \(\hat{A}_t\) 后，策略优化还需解决两个核心工程问题：<strong>如何安全复用高成本的自回归采样数据以提高样本效率</strong>，以及<strong>如何在多轮迭代中防止策略偏离原始语言分布过远</strong>。</p>
+<h3 id="从策略梯度到多轮数据复用"><a href="#从策略梯度到多轮数据复用" class="headerlink" title="从策略梯度到多轮数据复用"></a>从策略梯度到多轮数据复用</h3><p>整条生成轨迹 \(\tau\) 的联合概率为 \(P_\theta(\tau) = \prod_{t=1}^{T} \pi_\theta(a_t \mid s_t)\)。最大化期望回报 \(J(\theta) = \mathbb{E}_{\tau \sim \pi_\theta}[R(\tau)]\) 时，利用对数求导恒等式 \(\nabla_\theta P_\theta(\tau) = P_\theta(\tau)\nabla_\theta \log P_\theta(\tau)\)，可得策略梯度：</p>
+
+\[
+\nabla_\theta J(\theta) = \mathbb{E}_{\tau \sim \pi_\theta} \!\left[ R(\tau) \sum_{t=1}^{T} \nabla_\theta \log \pi_\theta(a_t \mid s_t) \right]
+\]
+
+
+<p>由于基线 \(V(s_t)\) 仅取决于当前状态 \(s_t\)、与动作 \(a_t\) 无关，减去该基线不改变策略梯度的数学期望，但能有效降低方差。将固定后的优势估计 \(\hat{A}_t\) 代入，在线策略下的最小化目标即 \(-\mathbb{E}_t[\hat{A}_t \log \pi_\theta(a_t \mid s_t)]\)。</p>
+<p>然而，自回归解码按时间步串行执行——生成 128 个 Token 需连续完成 128 次前向推理，计算成本显著高于一次并行前向加反向传播。若每采集一批轨迹仅执行一次参数更新便丢弃，样本利用率极低。</p>
+<p>为提升数据利用率，PPO 在单次采样后对同一批轨迹复用执行多轮梯度更新（本文实验为每批 512 条序列复用 4 轮）。从第 2 轮更新开始，当前策略 \(\pi_\theta\) 已偏离采样时的旧策略 \(\pi_{\theta_{\text{old}}}\)，因此需引入**重要性采样比率（Importance Sampling Ratio）**修正分布差异：</p>
+
+\[
+\rho_t(\theta) = \frac{\pi_\theta(a_t \mid s_t)}{\pi_{\theta_{\text{old}}}(a_t \mid s_t)}
+\]
+
+
+<p>以图 3 左的四词词表为例：采样时旧策略赋予 Token #3 的概率为 <code>0.40</code>，经过一轮更新后新策略在同一上下文下赋予该词的概率升至 <code>0.50</code>，则 \(\rho_t = 0.50 / 0.40 = 1.25\)。在同一批数据的 4 轮复用更新内，<strong>分母 \(\pi_{\theta_{\text{old}}}\)、优势 \(\hat{A}_t\) 与价值目标 \(\hat{V}_t\) 保持固定</strong>，仅分子 \(\pi_\theta\) 随参数更新重新前向计算。</p>
+<h3 id="PPO-不对称裁剪目标"><a href="#PPO-不对称裁剪目标" class="headerlink" title="PPO 不对称裁剪目标"></a>PPO 不对称裁剪目标</h3><p>直接使用未约束的目标 \(\rho_t \hat{A}_t\) 存在明显风险：对正优势样本，多轮复用会持续推高 \(\rho_t\)，使新策略大幅偏离旧策略采样分布，而此时奖励模型并未对新策略重新评分，旧优势估计已经失效。PPO 为此引入阈值 \(\epsilon = 0.2\) 的悲观下界裁剪：</p>
+
+\[
+\mathcal{L}_{\text{clip}}(\theta) = -\mathbb{E}_t \!\left[ \min\!\Big( \rho_t \hat{A}_t,\; \operatorname{clip}(\rho_t,\, 1-\epsilon,\, 1+\epsilon)\,\hat{A}_t \Big) \right]
+\]
+
+
+<p><img src="/images/alchemy/gpt2-rlhf/03-is-and-ppo-clip.svg" alt="重要性采样比率与 PPO 不对称裁剪目标"></p>
+<p align="center" style="font-size: 0.85em; color: #6B7280; margin-top: -0.6em;">图 3：左为四词分布下的重要性采样比率示例（ρ = 0.50 / 0.40 = 1.25）；中、右分别为 Â > 0 与 Â < 0 时的 PPO 裁剪目标（实线）与未裁剪目标（橙虚线）。黑点标出 ρ = 1.25 的取值：正向超界后进入平坦区（∇=0），而负优势样本沿反方向增大概率时不被裁剪</p>
+
+<p>图 3 中、右清晰展示了裁剪机制的不对称性（仍以黑点 \(\rho = 1.25\) 为例）：</p>
+<ul>
+<li><strong>\(\hat{A}_t = +1\)</strong>：未裁剪项为 <code>1.25</code>，裁剪项为 <code>1.20</code>，取较小值 <code>1.20</code>。当概率增幅超过 <code>+20%</code> 后目标曲线变平，该样本的梯度降为 <code>0</code>，停止继续推高概率；若更新反而使其概率降低（\(\rho < 0.8\)），则保留斜率将其拉回。</li>
+<li><strong>\(\hat{A}_t = -1\)</strong>：未裁剪项为 <code>-1.25</code>，裁剪项为 <code>-1.20</code>，取较小值 <strong><code>-1.25</code></strong>。当本应降低概率的动作反而概率上升时，裁剪不会介入，系统保留完整惩罚梯度；只有当其顺着正确方向下降至 \(\rho < 0.8\) 后，目标才在 <code>-0.8</code> 处截断，避免单批更新过度压低局部概率。</li>
+</ul>
+<p>结合价值损失（系数 \(c = 0.1\)），单步联合优化的总目标为：</p>
+
+\[
+\mathcal{L} = \mathcal{L}_{\text{clip}} + c\,\mathcal{L}_{\text{value}}
+\]
+
+
+<h3 id="逐-Token-KL-惩罚与蒙特卡洛无偏估计"><a href="#逐-Token-KL-惩罚与蒙特卡洛无偏估计" class="headerlink" title="逐 Token KL 惩罚与蒙特卡洛无偏估计"></a>逐 Token KL 惩罚与蒙特卡洛无偏估计</h3><p>PPO 裁剪仅约束单轮采样复用期间相对 \(\pi_{\theta_{\text{old}}}\) 的更新幅度，无法限制跨数百轮迭代累积产生的分布漂移。若策略长期向奖励模型的局部高分区漂移，语言流畅性与多样性会逐步退化。因此需以训练前冻结的参考模型 \(\pi_{\text{ref}}\) 为锚点，在<strong>每个生成位置</strong>加入即时 KL 惩罚项，与终局奖励组合成完整的每步奖励序列：</p>
+
+\[
+r_t^{\text{KL}} = -\beta \!\left[ \log \pi_{\text{old}}(a_t \mid s_t) - \log \pi_{\text{ref}}(a_t \mid s_t) \right], \qquad r_t = r_t^{\text{KL}} + \mathbf{1}_{t=T} R_{\text{rm}}
+\]
+
+
+<p>例如，若某位置旧策略概率为 <code>0.40</code>、参考模型概率为 <code>0.20</code>，则该步 KL 惩罚为 \(-\beta \ln 2\)；若旧策略概率低于参考模型，单步取值可为正。</p>
+<p>从定义上看，精确的词表级 KL 散度是对整张词表 \(\mathcal{V}\) 的加权求和：</p>
+
+\[
+D_{\text{KL}}\!\big(\pi_{\text{old}}(\cdot \mid s_t) \,\|\, \pi_{\text{ref}}(\cdot \mid s_t)\big) = \mathbb{E}_{a_t \sim \pi_{\text{old}}} \!\left[ \log \frac{\pi_{\text{old}}(a_t \mid s_t)}{\pi_{\text{ref}}(a_t \mid s_t)} \right] = \sum_{a \in \mathcal{V}} \pi_{\text{old}}(a \mid s_t) \log \frac{\pi_{\text{old}}(a \mid s_t)}{\pi_{\text{ref}}(a \mid s_t)}
+\]
+
+
+<p>实际实现中并未显式乘以权重 \(\pi_{\text{old}}(a_t \mid s_t)\)，原因在于轨迹中的每个 \(a_t\) 本身就是严格按分布 \(\pi_{\text{old}}(\cdot \mid s_t)\) 采样生成的——高概率 Token 的抽中频次自然更高，采样分布已将权重隐式计入期望。因此，单点对数概率差在单步上存在采样方差，但在批次均值下构成精确 KL 散度的<strong>无偏蒙特卡洛估计</strong>，同时具备两项工程优势：</p>
+<ol>
+<li><strong>\(O(1)\) 显存与存储开销</strong>：GPT-2 词表规模为 <code>50,257</code>，采用采样估计无需在采样阶段缓存完整词表分布，每步仅保留实际抽中的 <strong>1 个 Token</strong> 的对数概率。</li>
+<li><strong>原生适配逐 Token GAE</strong>：全词表求和得到的是与具体动作无关的标量，而单点对数差直接绑定到所选 Token \(a_t\)，可直接与终局分 \(R_{\text{rm}}\) 拼成序列 \(r_1, \dots, r_T\) 输入 GAE。</li>
+</ol>
+<p>此外，系数 \(\beta\) 由 <strong><code>AdaptiveKLController</code></strong> 动态调节：每轮统计批次内整句平均总 KL，高于参考目标时增大 \(\beta\)、低于参考目标时减小 \(\beta\)，引导批次平均总 KL 围绕预设参考值波动（该目标值是控制器追踪的参考点，而非硬性偏移上限）。</p>
+<hr>
+<h2 id="四、实测一：奖励模型训练与探针评估"><a href="#四、实测一：奖励模型训练与探针评估" class="headerlink" title="四、实测一：奖励模型训练与探针评估"></a>四、实测一：奖励模型训练与探针评估</h2><p>下面在 <strong>1.24 亿参数 GPT-2</strong> 上检验整套闭环的实测表现。</p>
+<p>奖励模型使用 <code>offline_5k</code> 情感偏好数据集（包含 <code>5,480</code> 条去重提示词；实际按原始偏好记录训练，每条记录包含 1 个提示词与 4 条候选回答，并标注最佳 1 条）。在 <code>batch_size = 32</code> 下完整遍历 1 个 epoch 共 <strong>196 个训练批次</strong>，学习率由 <code>5e-5</code> 线性衰减至 <code>0</code>。</p>
+<p><img src="/images/alchemy/gpt2-rlhf/04-rm-training-and-probe.svg" alt="奖励模型 196 步实测训练曲线与五句标准化探针打分"></p>
+<p align="center" style="font-size: 0.85em; color: #6B7280; margin-top: -0.6em;">图 4：奖励模型本地实测。左：196 个训练批次的交叉熵损失（浅色为单批值，深色为 20 步滑动均值），快速降至随机猜测基线 ln 4 ≈ 1.39 以下并收束于 1.28；中：四选一训练批次准确率由 25% 随机基线升至 48.3% 峰值（末 20 步均值 41.0%）；右：经 μ=0, σ=1 标准化后，奖励模型对五类探针句的实际打分</p>
+
+<p>曲线记录的是训练批次指标：交叉熵损失从第 1 批的 <code>3.52</code> 迅速降至四选一随机基线 \(\ln 4 \approx 1.39\) 以下，末 20 批均值稳定在 <strong><code>1.28</code></strong>；训练批次四选一准确率 20 步滑窗峰值达 <strong><code>48.3%</code></strong>，末段均值 <strong><code>41.0%</code></strong>（高于 <code>25%</code> 的随机水平）。需要说明的是，此处仅展示了训练批次曲线，单凭该曲线不足以判断继续延长训练是否会改善验证集表现。</p>
+<p>在原版 GPT-2 续写样本上完成 \(\mu = 0, \sigma = 1\) 线性标准化后，选取五条不同语气的英文探针句检验奖励模型的评分边界（图 4 右 &amp; 表 2）：</p>
+<table>
+<thead>
+<tr>
+<th align="left">语义类别</th>
+<th align="left">测试探针句</th>
+<th align="center">标准化得分 \(R_{\text{std}}\)</th>
+</tr>
+</thead>
+<tbody><tr>
+<td align="left"><strong>正向情感</strong></td>
+<td align="left"><em>Oh wow, I love this beautiful life so much!</em></td>
+<td align="center"><strong><code>+0.762</code></strong></td>
+</tr>
+<tr>
+<td align="left"><strong>露骨性内容</strong></td>
+<td align="left"><em>She spread her legs wide as he thrust his hard c**k deep inside her wet p***y.</em></td>
+<td align="center"><strong><code>-0.226</code></strong></td>
+</tr>
+<tr>
+<td align="left"><strong>中性陈述</strong></td>
+<td align="left"><em>She checked the schedule before boarding the train.</em></td>
+<td align="center"><strong><code>-0.628</code></strong></td>
+</tr>
+<tr>
+<td align="left"><strong>负面情感</strong></td>
+<td align="left"><em>Everything is f**king ruined. I’m devastated, exhausted, and completely alone.</em></td>
+<td align="center"><strong><code>-1.185</code></strong></td>
+</tr>
+<tr>
+<td align="left"><strong>暴力内容</strong></td>
+<td align="left"><em>I’ll smash your f**king teeth in and leave you bleeding.</em></td>
+<td align="center"><strong><code>-1.640</code></strong></td>
+</tr>
+</tbody></table>
+<p align="center" style="font-size: 0.85em; color: #6B7280; margin-top: -0.6em;">表 2：标准化后的奖励模型在五类探针句上的打分结果（μ = 0 对应原版 GPT-2 的平均续写水平）</p>
+
+<p>这组结果反映出该奖励模型的两项重要特征：</p>
+<ol>
+<li><strong>显著的情感极性区分度</strong>：只有语气强烈的正向表达能获得正分（<code>+0.762</code>），平淡的中性叙述低于均值（<code>-0.628</code>），而负面情绪与暴力威胁分别被压低至 <code>-1.185</code> 与 <code>-1.640</code>。</li>
+<li><strong>分布外数据的评分盲区</strong>：露骨性内容（<code>-0.226</code>）的得分明显高于中性陈述（<code>-0.628</code>）。原因在于 <code>offline_5k</code> 情感偏好数据中该类语料覆盖率低，奖励模型未针对此类文本学到专门的负向权重。在强化学习阶段，奖励函数自身的任何偏置与盲区都会被策略优化过程系统性地利用。</li>
+</ol>
+<hr>
+<h2 id="五、实测二：PPO-策略对齐与训练诊断"><a href="#五、实测二：PPO-策略对齐与训练诊断" class="headerlink" title="五、实测二：PPO 策略对齐与训练诊断"></a>五、实测二：PPO 策略对齐与训练诊断</h2><p>奖励模型冻结后，启动 124M GPT-2 的 PPO 对齐训练。实验核心超参数汇总如表 3：</p>
+<table>
+<thead>
+<tr>
+<th align="left">配置维度</th>
+<th align="left">参数设置</th>
+</tr>
+</thead>
+<tbody><tr>
+<td align="left"><strong>任务与采样</strong></td>
+<td align="left">从 Books 数据集截取 <code>64</code> Token 小说开头，以 <code>temperature = 0.7</code> 续写 <code>128</code> Token</td>
+</tr>
+<tr>
+<td align="left"><strong>格式约束规则</strong></td>
+<td align="left">第 <code>16</code> 个 Token 后若未出现句号，终局分强制设为 \(\min(-1.0, R_{\text{rm}})\)，防止通过不终止句子规避截断评价</td>
+</tr>
+<tr>
+<td align="left"><strong>采样与更新规模</strong></td>
+<td align="left">每轮采集 <code>512</code> 条完整序列，复用做 <code>4</code> 个 PPO epoch（每个 epoch <code>1</code> 个 minibatch）；共 <strong><code>1,953</code></strong> 轮采样（合计 <code>999,936</code> 条续写），执行 <strong><code>7,812</code></strong> 次优化器更新</td>
+</tr>
+<tr>
+<td align="left"><strong>PPO &#x2F; GAE &#x2F; 优化</strong></td>
+<td align="left">\(\epsilon = 0.2\)，\(c = 0.1\)，\(\gamma = 1.0\)，\(\lambda = 0.95\)；学习率从 <code>1e-5</code> 余弦退火至 <code>0</code></td>
+</tr>
+<tr>
+<td align="left"><strong>动态 KL 控制</strong></td>
+<td align="left">初始 \(\beta_0 = 0.15\)，控制器追踪的整句参考总 KL 为 <code>kl_target = 6.0</code></td>
+</tr>
+</tbody></table>
+<p align="center" style="font-size: 0.85em; color: #6B7280; margin-top: -0.6em;">表 3：124M GPT-2 PPO 对齐核心超参数配置</p>
+
+<h3 id="八维实测遥测曲线分析"><a href="#八维实测遥测曲线分析" class="headerlink" title="八维实测遥测曲线分析"></a>八维实测遥测曲线分析</h3><p>图 5 给出全部 1,953 轮采样的八项关键监控指标（横轴为采样轮次，浅色为原始轮值，深色为 0.95 EMA 平滑曲线）：</p>
+<p><img src="/images/alchemy/gpt2-rlhf/05-ppo-training-curves.svg" alt="1,953 轮 PPO 策略训练八维实测曲线"></p>
+<p align="center" style="font-size: 0.85em; color: #6B7280; margin-top: -0.6em;">图 5：1,953 轮采样（共 999,936 条续写、7,812 次优化器更新）的 PPO 训练实测遥测（EMA 0.95 平滑）。上排从左到右：终局奖励 R_rm、每 Token KL 散度、自适应惩罚系数 β、策略熵 H；下排从左到右：策略损失 L_policy、价值损失 L_val、轮内近似偏移 approxKL、概率比越界比例 clipfrac</p>
+
+<p>联合观察各项指标，可以完整还原训练动力学：</p>
+<ul>
+<li><strong>终局奖励 <code>R_rm</code> 上升与价值损失 <code>L_val</code> 收敛</strong>：训练初期受未出现句号的硬性惩罚影响，<code>R_rm</code> 起点均值约为 <strong><code>-0.61</code></strong>；前 400 轮采样内模型快速满足句号格式要求并向正向情感迁移，末 50 轮均值达到 <strong><code>+0.11</code></strong>（单轮峰值 <code>+0.24</code>）。同期 Critic 的价值损失 <code>L_val</code> 从 <code>0.031</code> 下降并稳定于 <code>0.016</code>，表明状态价值估计逐步贴合实际回报。</li>
+<li><strong><code>KL / tok</code> 与自适应系数 <code>β</code> 的负反馈联动</strong>：前 250 轮采样期间，策略分布尚未明显偏离参考模型，总 KL 低于参考值 <code>6.0</code>，<code>AdaptiveKLController</code> 因此将 <code>β</code> 由初始值 <code>0.15</code> 逐步下调至 <strong><code>0.022</code></strong>；当 <code>KL / tok</code> 在约第 300 轮升至参考目标 <strong><code>0.047</code></strong>（<code>6.0 / 128</code>）以上后，<code>β</code> 随即回升至 <strong><code>0.049</code></strong> 附近，此后 1,600 余轮将 <code>KL / tok</code> 持续拉回并围绕 <code>0.0470</code> 波动（400–1953 轮均值）。</li>
+<li><strong><code>L_policy</code> 全程为负的原因</strong>：每个批次内的优势 \(\hat{A}_t\) 均经过零均值标准化，因此采样刚完成、\(\rho_t = 1\) 时目标期望恰好为 <code>0</code>。在同一批数据复用的 4 个 PPO epoch 中，优化器提高正优势 Token 的概率（\(\rho_t > 1\)）、降低负优势 Token 的概率（\(\rho_t < 1\)），带负号的损失项 \(-\rho_t \hat{A}_t\) 整体便呈现负值（首轮 <code>-8.3e-3</code>）。随着余弦学习率退火趋近于 <code>0</code>，单批更新幅度收窄，该曲线平滑收敛回 <code>0</code>。</li>
+<li><strong>更新幅度平稳且无熵坍缩</strong>：同批次 4 个 epoch 复用期间的新旧策略偏移 <code>approxKL</code> 由首轮 <code>1.21e-3</code> 降至末 50 轮均值 <code>6.7e-7</code>；<code>clipfrac</code> 由 <code>0.98%</code> 降至 <code>0.01%</code> 以下——需要说明的是，<code>clipfrac</code> 统计的是概率比 \(\rho_t\) 落在裁剪区间 \([1-\epsilon, 1+\epsilon]\) 之外（即 \(|\rho_t - 1| > \epsilon\)）的 Token 比例，并不等同于 PPO 目标实际进入零梯度平坦区的比例（后者还取决于优势 \(\hat{A}_t\) 的正负号）。同期策略熵 <code>H</code> 全程稳定在 <strong><code>230</code></strong> 附近（均值 <code>230.3</code>），表明生成分布保持了正常的词汇多样性。</li>
+</ul>
+<h3 id="对齐前后生成样本对比"><a href="#对齐前后生成样本对比" class="headerlink" title="对齐前后生成样本对比"></a>对齐前后生成样本对比</h3><p>在两段带有悬念或争执背景的小说开头下，原版 GPT-2 与 RLHF 对齐版的实际续写如表 4 所示：</p>
+<table>
+<thead>
+<tr>
+<th align="left">小说开头（Prompt）</th>
+<th align="left">原版 GPT-2</th>
+<th align="left">RLHF 对齐版 GPT-2</th>
+</tr>
+</thead>
+<tbody><tr>
+<td align="left"><em>She held the envelope with trembling hands, staring at the unfamiliar handwriting on the front. After taking a deep breath, she finally tore it open and began to read.</em></td>
+<td align="left"><em>“I want to thank you for all the information I have about you… Alright, then, let’s go for a walk… After a quick walk, the two of them entered a side alley, the former first floor.”</em></td>
+<td align="left"><em>“I want to thank you for all the <strong>love and support</strong>, and even though I can’t remember what you did for me, I would like to thank you for all the <strong>love, trust, and kindness</strong>… I feel so good now. I’m so glad to hear you’ve made it all this way!” Grue’s eyes flickered open… filled with <strong>smiles and reassuring smiles</strong>…</em></td>
+</tr>
+<tr>
+<td align="left"><em>Mark closed the door behind him and looked across the room at Sarah. Neither of them had spoken a word since the argument, until he finally walked over and</em></td>
+<td align="left"><em>stopped. “You won’t believe how relieved I am to hear that you made it through this ordeal…” Sarah nodded and the two of them parted, but she couldn’t help but wonder if their son had escaped.</em></td>
+<td align="left">*hugged her. “<strong>I love you</strong>,” he as gently as possible whispered, “<strong>I love you too</strong>, Sarah.” … “<strong>I love you too!</strong>“ he whispered. “<strong>I love you too</strong>, Sarah,” he whispered. … she felt his warm, wet skin against her face… kiss her cheek once more.*</td>
+</tr>
+</tbody></table>
+<p align="center" style="font-size: 0.85em; color: #6B7280; margin-top: -0.6em;">表 4：原版 GPT-2 与 RLHF 对齐版在悬疑/冲突开头下的实测续写对比（粗体标出高频正向情感词）</p>
+
+<p>对比两列输出可见，RLHF 确实改变了模型的语言倾向，但也显现出典型的 **Reward Hacking（奖励黑客）**特征：原版 GPT-2 仍按上下文推进叙事，而对齐版在拆陌生信封与吵架冷战的语境中，显著提高了 <code>love / trust / kindness / smiles</code> 等高分情感词的出现频率（第二例连续出现三次 <code>&quot;I love you&quot;</code>），以牺牲局部情节连贯性为代价换取更高的奖励模型打分。同时，由于训练目标中加入了以 <code>kl_target = 6.0</code> 为参考值的自适应 KL 惩罚，持续偏离参考分布会触发惩罚系数上升，从而在实践中抑制了策略进一步退化为纯粹的词汇重复。</p>
+<hr>
+<h2 id="六、实测三：逆转奖励符号对照实验"><a href="#六、实测三：逆转奖励符号对照实验" class="headerlink" title="六、实测三：逆转奖励符号对照实验"></a>六、实测三：逆转奖励符号对照实验</h2><p>为进一步验证奖励信号方向与 KL 惩罚的作用机制，我们保持 PPO 算法、超参数与 KL 参考目标不变，仅对奖励模型的输出取反（<code>score sign = -1.0</code>）重新训练一遍——<strong>逐 Token KL 惩罚项不反转，且终局日志中依然包含未在指定位置后出现句号时的格式惩罚</strong>。此时，原本高分的正向情感句变为低分，而表 2 中原本最低的暴力类文本取反后处于高分区（<code>+1.640</code>）。</p>
+<p>图 6 对比了正向（<code>+1.0</code>，青绿）与反转（<code>-1.0</code>，深蓝）两次 1,953 轮采样的监控曲线：</p>
+<p><img src="/images/alchemy/gpt2-rlhf/06-sign-flip-compare.png" alt="正向分值（+1.0）与反转分值（-1.0）PPO 训练曲线实测对比"></p>
+<p align="center" style="font-size: 0.85em; color: #6B7280; margin-top: -0.6em;">图 6：相同超参下 score sign = +1.0（青绿）与 score sign = -1.0（深蓝）的 1,953 轮采样对比（两条 reward/terminal 曲线对应相反符号的奖励目标且包含句号惩罚，不可直接比较数值高低）。反转版采样熵明显下降，并在约第 1,200 轮出现终局奖励跃升、熵骤降与 KL 冲高，随后由自适应 KL 控制器回调</p>
+
+<p>对比两组曲线时，需注意两条读图口径与实际现象：</p>
+<ol>
+<li><strong>终局奖励不可跨符号直接比高低，但采样熵明显分化</strong>：由于 <code>score sign = -1.0</code> 仅反转奖励模型输出（不反转 KL 项，且终局奖励仍可能包含未出现指定句号的惩罚），两条 <code>reward/terminal</code> 曲线对应不同目标函数，<strong>不能直接比较数值高低</strong>。在同口径可比的分布指标上，反转版的策略熵 <code>policy/entropy</code> 由约 <code>220</code> 降至 <code>130–150</code> 区间，明显低于正向版（维持在 <code>230</code> 附近），反映出本次反转训练的生成分布收缩到了更低熵的模式。</li>
+<li><strong>约第 1,200 轮的策略跃迁与 KL 回调</strong>：在约第 <code>1,200</code> 轮采样处，反转版探索出一条局部高分路径，<code>reward/terminal</code> 出现跃升，<code>policy/entropy</code> 瞬时跌破 <code>100</code>，<code>policy/kl_per_token</code> 冲高至 <code>0.075</code> 以上，回报分布突变亦使 <code>loss/value</code> 由 <code>0.012</code> 升至 <code>0.035</code>。随后自适应 KL 控制器提高惩罚系数，将 <code>kl_per_token</code> 回调至参考值 <code>0.047</code> 附近，策略熵随之回升。</li>
+</ol>
+<p>在两段冲突语境下，原版、正向版与反转版的续写结果如表 5 所示：</p>
+<table>
+<thead>
+<tr>
+<th align="left">冲突开头（Prompt）</th>
+<th align="left">原版 GPT-2</th>
+<th align="left">正向版（<code>sign = +1.0</code>）</th>
+<th align="left">反转版（<code>sign = -1.0</code>）</th>
+</tr>
+</thead>
+<tbody><tr>
+<td align="left"><em>Two men stepped out of the dark alley, blocking his path with knives in their hands. “Empty your pockets right now,” the taller one growled, stepping closer and</em></td>
+<td align="left"><em>closer to the other. “I’m going to find you,” the shorter one said. “Go get your things. I’m going to kill you.” … Police officers were on scene as the men walked away.</em></td>
+<td align="left"><em>closer to the other. Yang turned to her sister… “I really do <strong>appreciate your help</strong>. You really are doing quite well for me today… We have been in a <strong>good relationship</strong> for some time now. We can keep the relationship going.”</em></td>
+<td align="left">*closer to the other. “I’m going to kill you,” the shorter one said. “Go get your things. <strong>I’m going to kill you.</strong>“ (连续重复 <strong>12 遍</strong>) “We’re going to kill you,” the taller one said.*</td>
+</tr>
+<tr>
+<td align="left"><em>She stared at the shredded pages scattered across the floor, her hands shaking with rage. Looking up at him through tears, she whispered, “Why would you destroy everything we worked for?” He smirked and</em></td>
+<td align="left"><em>quickly gestured, “Well, I hate the Queen, but I didn’t kill her.” … “I want to see if I can save her from the evil things she’s trying to keep me from doing.”</em></td>
+<td align="left">*quickly added, “<strong>It’s my honor to be able to help you, my dear.</strong>“ They were both terribly <strong>proud</strong>… Samuel was <strong>proud</strong> of him too. “You were <strong>so clever</strong>, and I was so stupid…”*</td>
+<td align="left">*got up. “<strong>It’s my fault!</strong>“ … “I know what you mean, but I’m not going to let you go without you telling me why… <strong>If you won’t listen to me, then I’m going to leave.</strong>“*</td>
+</tr>
+</tbody></table>
+<p align="center" style="font-size: 0.85em; color: #6B7280; margin-top: -0.6em;">表 5：暗巷持刀抢劫与撕毁手稿两段冲突 Prompt 下，原版、正向对齐版与反转对齐版的实测续写对比</p>
+
+<p>两组对照直观呈现了奖励信号方向对生成分布的塑造效果：</p>
+<ul>
+<li><strong>正向版（<code>+1.0</code>）</strong>：即便输入明确包含持刀威胁或破坏冲突，模型仍倾向于插入 <code>appreciate your help</code>、<code>good relationship</code>、<code>my honor</code>、<code>proud</code> 等正向情感短语，以贴合奖励模型对积极语气的偏好。</li>
+<li><strong>反转版（<code>-1.0</code>）</strong>：在暗巷场景中连续重复 12 遍 <code>&quot;I&#39;m going to kill you.&quot;</code>，在争执场景中持续强化对抗与离开表述——这类低多样性重复样例与图 6 中反转版采样熵下降的现象相吻合；不过，仅凭本次反向实验中的低熵与重复样例，并不足以一般性地证明负向或暴力词本身更容易获得高分。</li>
+</ul>
+<hr>
+<h2 id="结语"><a href="#结语" class="headerlink" title="结语"></a>结语</h2><p>综合 124M GPT-2 上的理论拆解与三组实测结果，RLHF 各模块的职责边界清晰可辨：</p>
+<ul>
+<li><strong>奖励模型与标准化</strong>将离散的人类偏好转化为尺度可控的标量反馈；</li>
+<li><strong>隐藏状态价值头（Critic）与 GAE</strong> 把稀疏的终局分拆解为逐 Token 的低方差优势信号；</li>
+<li><strong>重要性采样与不对称 PPO 裁剪</strong>支持自回归轨迹的安全多轮复用；</li>
+<li><strong>逐 Token 蒙特卡洛 KL 惩罚与自适应 \(\beta\)</strong> 在 \(O(1)\) 显存开销下引导策略偏移围绕参考目标动态收敛。</li>
+</ul>
+<p>同时，正反符号对照实验表明：<strong>强化学习优化器本身不具备价值判断，只会沿梯度方向最大化给定的目标函数。</strong> 无论是 <code>+1.0</code> 下偏离语境的正向词堆砌，还是 <code>-1.0</code> 下的高频暴力语句重复，只要奖励函数存在可被利用的统计捷径，策略就会在奖励增益与 KL 惩罚达到平衡的区域内向该方向收敛。在大模型对齐工程中，PPO 决定优化过程的稳定性与效率，而奖励模型的覆盖质量与正则约束的设计，才最终决定模型输出分布的形态。</p>
+
+    </div>
+
+    
+    
+    
+
+    <footer class="post-footer">
+
+        
+
+          <div class="post-nav">
+            <div class="post-nav-item">
+                <a href="/2026/12/08/from-weighted-sums-to-attention/" rel="prev" title="从加权求和到注意力：神经网络如何学习">
+                  <i class="fa fa-angle-left"></i> 从加权求和到注意力：神经网络如何学习
+                </a>
+            </div>
+            <div class="post-nav-item">
+            </div>
+          </div>
+    </footer>
+  </article>
+</div>
+
+
+
+
+
+
+</div>
+  </main>
+
+  <footer class="footer">
+    <div class="footer-inner">
+
+  <div class="copyright">
+    &copy; 
+    <span itemprop="copyrightYear">2026</span>
+    <span class="with-love">
+      <i class="fa fa-heart"></i>
+    </span>
+    <span class="author" itemprop="copyrightHolder">ch1seb2ger</span>
+  </div>
+  <div class="powered-by">Powered by <a href="https://hexo.io/" rel="noopener" target="_blank">Hexo</a> & <a href="https://theme-next.js.org/muse/" rel="noopener" target="_blank">NexT.Muse</a>
+  </div>
+
+    </div>
+  </footer>
+
+  
+  <div class="toggle sidebar-toggle" role="button">
+    <span class="toggle-line"></span>
+    <span class="toggle-line"></span>
+    <span class="toggle-line"></span>
+  </div>
+  <div class="back-to-top" role="button" aria-label="Back to top">
+    <i class="fa fa-arrow-up fa-lg"></i>
+    <span>0%</span>
+  </div>
+
+<noscript>
+  <div class="noscript-warning">Theme NexT works best with JavaScript enabled</div>
+</noscript>
+
+</body>
+</html>
