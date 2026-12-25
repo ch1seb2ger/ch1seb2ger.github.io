@@ -1,0 +1,789 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width">
+<meta name="theme-color" content="#222" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#222" media="(prefers-color-scheme: dark)"><meta name="generator" content="Hexo 7.3.0">
+
+  <link rel="apple-touch-icon" sizes="180x180" href="/images/apple-touch-icon-next.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="/images/favicon-32x32-next.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="/images/favicon-16x16-next.png">
+  <link rel="mask-icon" href="/images/logo.svg" color="#222">
+
+<link rel="stylesheet" href="/css/main.css">
+
+
+
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.3.1/css/all.min.css" integrity="sha256-4Lad8m4ZWW1Lgb9+sMVLYEfnIh7BjV1NQMEe79Pviks=" crossorigin="anonymous">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/3.1.1/animate.min.css" integrity="sha256-PR7ttpcvz8qrF57fur/yAx1qXMFJeJFiA6pSzWi0OIE=" crossorigin="anonymous">
+
+<script class="next-config" data-name="main" type="application/json">{"hostname":"ch1seb2ger.github.io","root":"/","images":"/images","scheme":"Muse","darkmode":true,"version":"8.29.1","exturl":false,"sidebar":{"position":"left","width_expanded":320,"width_dual_column":240,"display":"post","padding":18,"offset":12},"hljswrap":true,"codeblock":{"theme":{"light":"default","dark":"stackoverflow-dark"},"prism":{"light":"prism","dark":"prism-dark"},"copy_button":{"enable":false,"style":null},"fold":{"enable":false,"height":500},"language":false},"bookmark":{"enable":false,"color":"#222","save":"auto"},"mediumzoom":false,"pangu":false,"comments":{"style":"tabs","active":null,"storage":true,"lazyload":false,"nav":null},"stickytabs":false,"motion":{"enable":true,"async":false,"duration":200,"transition":{"menu_item":"fadeInDown","post_block":"fadeIn","post_header":"fadeInDown","post_body":"fadeInDown","coll_header":"fadeInLeft","sidebar":"fadeInUp"}},"i18n":{"placeholder":"Searching...","empty":"We didn't find any results for the search: ${query}","hits_time":"${hits} results found in ${time} ms","hits":"${hits} results found"}}</script><script src="/js/config.js" defer></script>
+
+    <meta name="description" content="含缺失值的矩阵无法直接套用针对完整矩阵的标准 SVD 低秩近似。本文从一个可手算的评分矩阵出发，推导交替最小二乘的更新公式，并展示掩码、隐含特征维度和正则化如何影响数据补全。">
+<meta property="og:type" content="article">
+<meta property="og:title" content="交替最小二乘：如何分解含缺失值的矩阵">
+<meta property="og:url" content="https://ch1seb2ger.github.io/2026/12/25/alternating-least-squares/index.html">
+<meta property="og:site_name" content="Spark">
+<meta property="og:description" content="含缺失值的矩阵无法直接套用针对完整矩阵的标准 SVD 低秩近似。本文从一个可手算的评分矩阵出发，推导交替最小二乘的更新公式，并展示掩码、隐含特征维度和正则化如何影响数据补全。">
+<meta property="og:locale" content="en_US">
+<meta property="article:published_time" content="2026-12-25T02:36:03.000Z">
+<meta property="article:modified_time" content="2026-12-25T02:37:49.944Z">
+<meta property="article:author" content="ch1seb2ger">
+<meta name="twitter:card" content="summary">
+
+
+<link rel="canonical" href="https://ch1seb2ger.github.io/2026/12/25/alternating-least-squares/">
+
+
+<script class="next-config" data-name="page" type="application/json">{"sidebar":"","isHome":false,"isPost":true,"lang":"en","comments":true,"permalink":"https://ch1seb2ger.github.io/2026/12/25/alternating-least-squares/","path":"2026/12/25/alternating-least-squares/","title":"交替最小二乘：如何分解含缺失值的矩阵"}</script>
+
+<script class="next-config" data-name="calendar" type="application/json">""</script>
+<title>交替最小二乘：如何分解含缺失值的矩阵 | Spark</title>
+  
+
+
+
+
+
+
+
+
+  
+<script src="/js/utils.js" defer></script><script src="/js/motion.js" defer></script><script src="/js/sidebar.js" defer></script><script src="/js/next-boot.js" defer></script>
+
+  
+
+
+
+
+
+
+  
+
+
+
+
+  
+
+  <script class="next-config" data-name="enableMath" type="application/json">true</script><script class="next-config" data-name="mathjax" type="application/json">{"enable":true,"tags":"none","display_overflow":"scroll","js":{"url":"https://cdnjs.cloudflare.com/ajax/libs/mathjax/4.1.3/tex-mml-chtml.js","integrity":"sha256-ihPtDDm7pTmSF9ViEsItlvsrBTsNkz0MOXMchzOwCQw="}}</script>
+<script src="/js/third-party/math/mathjax.js" defer></script>
+
+
+
+  <noscript>
+    <link rel="stylesheet" href="/css/noscript.css">
+  </noscript>
+<!-- hexo injector head_end start -->
+<style id="blog-post-nav">
+  .post-nav .post-nav-item { min-width: 0; }
+  .post-nav .post-nav-item a[rel="prev"],
+  .post-nav .post-nav-item a[rel="next"] {
+    display: grid;
+    align-items: center;
+    column-gap: .45em;
+    overflow-wrap: anywhere;
+  }
+  .post-nav .post-nav-item a[rel="prev"] {
+    grid-template-columns: 1em minmax(0, 1fr);
+  }
+  .post-nav .post-nav-item a[rel="next"] {
+    grid-template-columns: minmax(0, 1fr) 1em;
+  }
+  .post-nav .post-nav-item a > i.fa {
+    margin-inline: 0;
+    justify-self: center;
+  }
+  @media (max-width: 480px) {
+    .post-nav { gap: 12px; }
+  }
+</style>
+<!-- hexo injector head_end end --></head>
+
+<body itemscope itemtype="http://schema.org/WebPage" class="use-motion">
+  <div class="headband"></div>
+
+  <main class="main">
+    <div class="column">
+      <header class="header" itemscope itemtype="http://schema.org/WPHeader"><div class="site-brand-container">
+  <div class="site-nav-search popup-trigger" aria-label="Search" role="button">
+  </div>
+
+  <div class="site-meta">
+
+    <a href="/" class="brand" rel="start">
+      <i class="logo-line"></i>
+      <p class="site-title">Spark</p>
+      <i class="logo-line"></i>
+    </a>
+      <p class="site-subtitle" itemprop="description">记录、思考与探索</p>
+  </div>
+
+  <div class="site-nav-toggle" aria-label="Toggle navigation bar" role="button">
+      <i class="fa fa-ellipsis fa-fw fa-lg"></i>
+  </div>
+</div>
+
+
+
+<nav class="site-nav">
+  <ul class="main-menu menu"><li class="menu-item menu-item-home"><a href="/" rel="section"><i class="fa fa-home fa-fw"></i>Home</a></li><li class="menu-item menu-item-archives"><a href="/archives/" rel="section"><i class="fa fa-archive fa-fw"></i>Archives</a></li><li class="menu-item menu-item-categories"><a href="/categories/" rel="section"><i class="fa fa-th fa-fw"></i>Categories</a></li>
+  </ul>
+</nav>
+
+
+
+
+</header>
+        
+  
+  <aside class="sidebar">
+
+    <div class="sidebar-inner sidebar-nav-active sidebar-toc-active">
+      <ul class="sidebar-nav">
+        <li class="sidebar-nav-toc">
+          Table of Contents
+        </li>
+        <li class="sidebar-nav-overview">
+          Overview
+        </li>
+      </ul>
+
+      <div class="sidebar-panel-container">
+        <!--noindex-->
+        <div class="post-toc-wrap sidebar-panel">
+            <div class="post-toc animated"><ol class="nav"><li class="nav-item nav-level-2"><a class="nav-link" href="#%E4%B8%80%E3%80%81%E6%89%8B%E7%AE%97%E5%8D%95%E9%9A%90%E5%90%AB%E7%89%B9%E5%BE%81%E7%9A%84-ALS"><span class="nav-number">1.</span> <span class="nav-text">一、手算单隐含特征的 ALS</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#%E7%AC%AC-1-%E8%BD%AE%E8%BF%AD%E4%BB%A3"><span class="nav-number">1.1.</span> <span class="nav-text">第 1 轮迭代</span></a><ol class="nav-child"><li class="nav-item nav-level-4"><a class="nav-link" href="#1-%E5%88%9D%E5%A7%8B%E5%8C%96%E5%B9%B6%E5%9B%BA%E5%AE%9A%E7%94%B5%E5%BD%B1%E5%90%91%E9%87%8F-%EF%BC%8C%E6%9B%B4%E6%96%B0%E7%94%A8%E6%88%B7%E5%90%91%E9%87%8F"><span class="nav-number">1.1.1.</span> <span class="nav-text">1. 初始化并固定电影向量 \(v^{(0)} &#x3D; (1, 1, 1)\)，更新用户向量 \(u\)</span></a></li><li class="nav-item nav-level-4"><a class="nav-link" href="#2-%E5%9B%BA%E5%AE%9A%E7%94%A8%E6%88%B7%E5%90%91%E9%87%8F-%EF%BC%8C%E6%9B%B4%E6%96%B0%E7%94%B5%E5%BD%B1%E5%90%91%E9%87%8F"><span class="nav-number">1.1.2.</span> <span class="nav-text">2. 固定用户向量 \(u^{(1)} &#x3D; (4, 2)\)，更新电影向量 \(v\)</span></a></li></ol></li><li class="nav-item nav-level-3"><a class="nav-link" href="#%E7%AC%AC-2-%E8%BD%AE%E8%BF%AD%E4%BB%A3%E4%B8%8E%E6%94%B6%E6%95%9B%E7%BB%93%E6%9E%9C%EF%BC%88%E7%9F%A9%E9%98%B5%E5%BD%A2%E5%BC%8F%EF%BC%89"><span class="nav-number">1.2.</span> <span class="nav-text">第 2 轮迭代与收敛结果（矩阵形式）</span></a><ol class="nav-child"><li class="nav-item nav-level-4"><a class="nav-link" href="#%E4%BB%8E%E6%89%8B%E7%AE%97%E5%88%B0%E4%B8%80%E8%88%AC%E9%97%AD%E5%BC%8F%E6%9B%B4%E6%96%B0%E5%85%AC%E5%BC%8F"><span class="nav-number">1.2.1.</span> <span class="nav-text">从手算到一般闭式更新公式</span></a></li><li class="nav-item nav-level-4"><a class="nav-link" href="#%E7%94%A8%E7%9F%A9%E9%98%B5%E5%BD%A2%E5%BC%8F%E8%AE%A1%E7%AE%97%E7%AC%AC-2-%E8%BD%AE%E6%9B%B4%E6%96%B0"><span class="nav-number">1.2.2.</span> <span class="nav-text">用矩阵形式计算第 2 轮更新</span></a></li><li class="nav-item nav-level-4"><a class="nav-link" href="#%E8%BF%AD%E4%BB%A3%E6%94%B6%E6%95%9B%E8%BF%87%E7%A8%8B%E4%B8%8E%E6%9C%80%E7%BB%88%E7%9F%A9%E9%98%B5%E5%88%86%E8%A7%A3"><span class="nav-number">1.2.3.</span> <span class="nav-text">迭代收敛过程与最终矩阵分解</span></a></li></ol></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E4%BA%8C%E3%80%81%E6%8E%A8%E5%B9%BF%E5%88%B0-%E4%B8%AA%E9%9A%90%E5%90%AB%E7%89%B9%E5%BE%81%E4%B8%8E%E6%AD%A3%E5%88%99%E5%8C%96%EF%BC%88%E7%9F%A9%E9%98%B5%E5%BD%A2%E5%BC%8F%EF%BC%89"><span class="nav-number">2.</span> <span class="nav-text">二、推广到 \(k\) 个隐含特征与正则化（矩阵形式）</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#%E9%97%AD%E5%BC%8F%E6%9B%B4%E6%96%B0%E7%9A%84%E7%9F%A9%E9%98%B5%E5%BD%A2%E5%BC%8F"><span class="nav-number">2.1.</span> <span class="nav-text">闭式更新的矩阵形式</span></a><ol class="nav-child"><li class="nav-item nav-level-4"><a class="nav-link" href="#1-%E7%90%86%E6%83%B3%E6%83%85%E5%BD%A2%EF%BC%9A%E6%97%A0%E7%BC%BA%E5%A4%B1%E5%80%BC%EF%BC%88-%E5%85%A8%E4%B8%BA-%EF%BC%89"><span class="nav-number">2.1.1.</span> <span class="nav-text">1. 理想情形：无缺失值（\(M\) 全为 \(1\)）</span></a></li><li class="nav-item nav-level-4"><a class="nav-link" href="#2-%E4%B8%80%E8%88%AC%E6%83%85%E5%BD%A2%EF%BC%9A%E5%AD%98%E5%9C%A8%E7%BC%BA%E5%A4%B1%E5%80%BC%EF%BC%88%E5%BC%95%E5%85%A5%E5%AF%B9%E8%A7%92%E6%8E%A9%E7%A0%81%E7%9F%A9%E9%98%B5%EF%BC%89"><span class="nav-number">2.1.2.</span> <span class="nav-text">2. 一般情形：存在缺失值（引入对角掩码矩阵）</span></a></li></ol></li><li class="nav-item nav-level-3"><a class="nav-link" href="#%E7%9F%A9%E9%98%B5%E8%AE%A1%E7%AE%97%E7%A4%BA%E4%BE%8B%EF%BC%88%EF%BC%89"><span class="nav-number">2.2.</span> <span class="nav-text">矩阵计算示例（\(k &#x3D; 2,\; \lambda &#x3D; 1\)）</span></a><ol class="nav-child"><li class="nav-item nav-level-4"><a class="nav-link" href="#1-%E5%9B%BA%E5%AE%9A-%EF%BC%8C%E6%9B%B4%E6%96%B0%E7%94%A8%E6%88%B7%E7%9F%A9%E9%98%B5"><span class="nav-number">2.2.1.</span> <span class="nav-text">1. 固定 \(V^{(0)}\)，更新用户矩阵 \(U^{(1)}\)</span></a></li><li class="nav-item nav-level-4"><a class="nav-link" href="#2-%E5%9B%BA%E5%AE%9A-%EF%BC%8C%E6%9B%B4%E6%96%B0%E7%94%B5%E5%BD%B1%E7%9F%A9%E9%98%B5"><span class="nav-number">2.2.2.</span> <span class="nav-text">2. 固定 \(U^{(1)}\)，更新电影矩阵 \(V^{(1)}\)</span></a></li><li class="nav-item nav-level-4"><a class="nav-link" href="#3-%E9%A2%84%E6%B5%8B%E7%9F%A9%E9%98%B5%E3%80%81%E8%AF%AF%E5%B7%AE%E8%BF%BD%E8%B8%AA%E4%B8%8E%E6%94%B6%E6%95%9B%E7%BB%93%E6%9E%9C"><span class="nav-number">2.2.3.</span> <span class="nav-text">3. 预测矩阵、误差追踪与收敛结果</span></a></li></ol></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E4%B8%89%E3%80%81ALS-%E7%9A%84%E7%89%B9%E7%82%B9%E4%B8%8E%E9%80%82%E7%94%A8%E5%9C%BA%E6%99%AF"><span class="nav-number">3.</span> <span class="nav-text">三、ALS 的特点与适用场景</span></a></li></ol></div>
+        </div>
+        <!--/noindex-->
+
+        <div class="site-overview-wrap sidebar-panel">
+          <div class="site-author animated" itemprop="author" itemscope itemtype="http://schema.org/Person">
+  <p class="site-author-name" itemprop="name">ch1seb2ger</p>
+  <div class="site-description" itemprop="description">一个用来记录想法的小地方</div>
+</div>
+<div class="site-state-wrap animated">
+  <nav class="site-state">
+      <div class="site-state-item site-state-posts">
+        <a href="/archives/">
+          <span class="site-state-item-count">4</span>
+          <span class="site-state-item-name">posts</span>
+        </a>
+      </div>
+      <div class="site-state-item site-state-categories">
+          <a href="/categories/">
+        <span class="site-state-item-count">3</span>
+        <span class="site-state-item-name">categories</span></a>
+      </div>
+  </nav>
+</div>
+
+        </div>
+      </div>
+    </div>
+
+    
+  </aside>
+
+
+    </div>
+
+    <div class="main-inner post posts-expand">
+
+
+  
+
+
+<div class="post-block">
+  
+  
+
+  <article itemscope itemtype="http://schema.org/Article" class="post-content" lang="en">
+    <link itemprop="mainEntityOfPage" href="https://ch1seb2ger.github.io/2026/12/25/alternating-least-squares/">
+
+    <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
+      <meta itemprop="image" content="/images/avatar.gif">
+      <meta itemprop="name" content="ch1seb2ger">
+    </span>
+
+    <span hidden itemprop="publisher" itemscope itemtype="http://schema.org/Organization">
+      <meta itemprop="name" content="Spark">
+      <meta itemprop="description" content="一个用来记录想法的小地方">
+    </span>
+
+    <span hidden itemprop="post" itemscope itemtype="http://schema.org/CreativeWork">
+      <meta itemprop="name" content="交替最小二乘：如何分解含缺失值的矩阵 | Spark">
+      <meta itemprop="description" content="">
+    </span>
+      <header class="post-header">
+        <h1 class="post-title" itemprop="name headline">
+          交替最小二乘：如何分解含缺失值的矩阵
+        </h1>
+
+        <div class="post-meta-container">
+          <div class="post-meta">
+    <span class="post-meta-item">
+      <span class="post-meta-item-icon">
+        <i class="far fa-calendar"></i>
+      </span>
+      <span class="post-meta-item-text">Posted on</span>
+      
+
+      <time title="Created: 2026-12-25 10:36:03 / Modified: 10:37:49" itemprop="dateCreated datePublished" datetime="2026-12-25T10:36:03+08:00">2026-12-25</time>
+    </span>
+    <span class="post-meta-item">
+      <span class="post-meta-item-icon">
+        <i class="far fa-folder"></i>
+      </span>
+      <span class="post-meta-item-text">In</span>
+        <span itemprop="about" itemscope itemtype="http://schema.org/Thing">
+          <a href="/categories/%E7%BA%BF%E6%80%A7%E4%BB%A3%E6%95%B0/" itemprop="url" rel="index"><span itemprop="name">线性代数</span></a>
+        </span>
+    </span>
+
+  
+</div>
+
+        </div>
+      </header>
+
+    
+    
+    
+    <div class="post-body" itemprop="articleBody"><blockquote>
+<p>含缺失值的矩阵无法直接套用针对完整矩阵的标准 SVD 低秩近似。本文从一个可手算的评分矩阵出发，推导交替最小二乘的更新公式，并展示掩码、隐含特征维度和正则化如何影响数据补全。</p>
+</blockquote>
+<span id="more"></span>
+
+<p><strong>交替最小二乘（Alternating Least Squares, ALS）</strong> 是一种面向耦合变量的迭代优化算法。在矩阵分解中，预测评分由用户向量与物品向量相乘得到，两组变量相互耦合，导致整体目标函数<strong>非凸</strong>，在一般的缺失数据情形下，不能直接通过一次标准矩阵分解得到全局最优解。</p>
+<p>但目标函数具有<strong>双凸性（Biconvex）</strong>：只要固定其中一组变量，目标函数对另一组变量就退化为标准的<strong>线性最小二乘</strong>问题（凸二次函数），不仅能直接求得<strong>闭式解</strong>，而且不同用户（或不同物品）之间完全解耦、互不依赖。因此只需<strong>交替固定一组变量、更新另一组变量</strong>，每次精确求解子问题都能使目标函数单调不增；在适当条件下，迭代可收敛到驻点。</p>
+<hr>
+<h2 id="一、手算单隐含特征的-ALS"><a href="#一、手算单隐含特征的-ALS" class="headerlink" title="一、手算单隐含特征的 ALS"></a>一、手算单隐含特征的 ALS</h2><p>假设推荐系统只有 \(1\) 个隐含特征：每个用户有 \(1\) 个偏好分 \(u_i\)，每部电影有 \(1\) 个属性分 \(v_j\)，预测评分为二者相乘：</p>
+
+\[
+\hat{r}_{ij} = u_i v_j
+\]
+
+
+<p>现有 \(2\) 位用户对 \(3\) 部电影的评分矩阵如下（<code>？</code> 表示缺失评分，需要预测）：</p>
+<table>
+<thead>
+<tr>
+<th align="center">用户 &#x2F; 电影</th>
+<th align="center">电影 A（\(v_1\)）</th>
+<th align="center">电影 B（\(v_2\)）</th>
+<th align="center">电影 C（\(v_3\)）</th>
+</tr>
+</thead>
+<tbody><tr>
+<td align="center"><strong>用户 A（\(u_1\)）</strong></td>
+<td align="center">\(6\)</td>
+<td align="center">\(4\)</td>
+<td align="center">\(2\)</td>
+</tr>
+<tr>
+<td align="center"><strong>用户 B（\(u_2\)）</strong></td>
+<td align="center">\(2\)</td>
+<td align="center">？</td>
+<td align="center">\(2\)</td>
+</tr>
+</tbody></table>
+<p>设 \(\Omega\) 为所有<strong>已知评分</strong>的索引集合，ALS 仅在已知条目上最小化平方误差（缺失值不参与误差计算，也不能当成 \(0\)）：</p>
+
+\[
+E(u, v) = \sum_{(i, j) \in \Omega} (r_{ij} - u_i v_j)^2
+\]
+
+
+<h3 id="第-1-轮迭代"><a href="#第-1-轮迭代" class="headerlink" title="第 1 轮迭代"></a>第 1 轮迭代</h3><h4 id="1-初始化并固定电影向量-，更新用户向量"><a href="#1-初始化并固定电影向量-，更新用户向量" class="headerlink" title="1. 初始化并固定电影向量 ，更新用户向量 "></a>1. 初始化并固定电影向量 \(v^{(0)} = (1, 1, 1)\)，更新用户向量 \(u\)</h4><p>固定 \(v\) 后，总误差按用户完全拆开，每个用户独立求解：</p>
+<ul>
+<li><p><strong>对于用户 A</strong>（已知评分：电影 A &#x3D; 6，电影 B &#x3D; 4，电影 C &#x3D; 2）：</p>
+
+  \[
+  E(u_1) = (6 - u_1 \cdot 1)^2 + (4 - u_1 \cdot 1)^2 + (2 - u_1 \cdot 1)^2
+  \]
+
+<p>令偏导数为 \(0\)：</p>
+
+\[
+  \frac{\partial E}{\partial u_1} = -2(6 - u_1) - 2(4 - u_1) - 2(2 - u_1) = 0 \implies 3u_1 = 12 \implies u_1 = 4
+  \]
+
+</li>
+<li><p><strong>对于用户 B</strong>（已知评分：电影 A &#x3D; 2，电影 C &#x3D; 2；缺失的电影 B 不计入误差）：</p>
+
+\[
+  E(u_2) = (2 - u_2 \cdot 1)^2 + (2 - u_2 \cdot 1)^2
+  \]
+
+<p>令偏导数为 \(0\)：</p>
+
+\[
+  \frac{\partial E}{\partial u_2} = -2(2 - u_2) - 2(2 - u_2) = 0 \implies 2u_2 = 4 \implies u_2 = 2
+  \]
+</li>
+</ul>
+<p>得到 \(u^{(1)} = (4, 2)\)。此时已知条目上的总平方误差为：</p>
+
+\[
+E = (6-4)^2 + (4-4)^2 + (2-4)^2 + (2-2)^2 + (2-2)^2 = 4 + 0 + 4 + 0 + 0 = 8
+  \]
+  
+
+<h4 id="2-固定用户向量-，更新电影向量"><a href="#2-固定用户向量-，更新电影向量" class="headerlink" title="2. 固定用户向量 ，更新电影向量 "></a>2. 固定用户向量 \(u^{(1)} = (4, 2)\)，更新电影向量 \(v\)</h4><p>固定 \(u\) 后，总误差按电影完全拆开，每部电影独立求解：</p>
+<ul>
+<li><p><strong>对于电影 A</strong>（用户 A 评 6，用户 B 评 2）：</p>
+
+  \[
+  E(v_1) = (6 - 4v_1)^2 + (2 - 2v_1)^2
+  \]
+
+
+\[
+  \frac{\partial E}{\partial v_1} = -8(6 - 4v_1) - 4(2 - 2v_1) = 0 \implies (16 + 4)v_1 = 24 + 4 \implies v_1 = \frac{28}{20} = 1.4
+  \]
+
+</li>
+<li><p><strong>对于电影 B</strong>（仅有用户 A 评 4，用户 B 缺失不参与计算）：</p>
+
+\[
+  E(v_2) = (4 - 4v_2)^2
+  \]
+
+
+\[
+  \frac{\partial E}{\partial v_2} = -8(4 - 4v_2) = 0 \implies v_2 = 1.0
+  \]
+
+</li>
+<li><p><strong>对于电影 C</strong>（用户 A 评 2，用户 B 评 2）：</p>
+
+\[
+  E(v_3) = (2 - 4v_3)^2 + (2 - 2v_3)^2
+  \]
+
+
+\[
+  \frac{\partial E}{\partial v_3} = -8(2 - 4v_3) - 4(2 - 2v_3) = 0 \implies 20v_3 = 12 \implies v_3 = \frac{12}{20} = 0.6
+  \]
+</li>
+</ul>
+<p>得到 \(v^{(1)} = (1.4,\; 1.0,\; 0.6)\)。此时预测矩阵 \(\hat{R}^{(1)} = u^{(1)} (v^{(1)})^\top\) 为：</p>
+<ul>
+<li>用户 A：\((5.6,\; 4.0,\; 2.4)\)（真实为 \(6,\; 4,\; 2\)）</li>
+<li>用户 B：\((2.8,\; \mathbf{2.0},\; 1.2)\)（真实为 \(2,\; ?,\; 2\)）</li>
+</ul>
+<p>总平方误差从 \(8\) 骤降至：</p>
+
+\[
+E = (6 - 5.6)^2 + (4 - 4.0)^2 + (2 - 2.4)^2 + (2 - 2.8)^2 + (2 - 1.2)^2 = 0.16 + 0 + 0.16 + 0.64 + 0.64 = 1.6
+  \]
+  
+
+<h3 id="第-2-轮迭代与收敛结果（矩阵形式）"><a href="#第-2-轮迭代与收敛结果（矩阵形式）" class="headerlink" title="第 2 轮迭代与收敛结果（矩阵形式）"></a>第 2 轮迭代与收敛结果（矩阵形式）</h3><h4 id="从手算到一般闭式更新公式"><a href="#从手算到一般闭式更新公式" class="headerlink" title="从手算到一般闭式更新公式"></a>从手算到一般闭式更新公式</h4><p>刚才第 1 轮是拿具体数字求导，现在把数字换成字母 \(r_{ij}\) 和 \(v_j\)，推导过程完全一样（设 \(\Omega_i\) 为用户 \(i\) 评过分的电影集合，\(\Omega_j\) 为给电影 \(j\) 评过分的用户集合）：</p>
+<ol>
+<li><strong>写出用户 \(i\) 的总误差平方和</strong>（把清单 \(\Omega_i\) 里每部电影的误差平方加起来）：
+   \[
+   E(u_i) = \sum_{j \in \Omega_i} (u_i v_j - r_{ij})^2
+   \]
+</li>
+<li><strong>对未知数 \(u_i\) 求导，令导数为 \(0\)</strong>（每一项用链式法则求导，系数 \(v_j\) 乘出来）：
+\[
+   \frac{\partial E}{\partial u_i} = \sum_{j \in \Omega_i} 2(u_i v_j - r_{ij}) \cdot v_j = 0
+   \]
+</li>
+<li><strong>两边除以 \(2\)、拆开括号，并把公因式 \(u_i\) 提到求和号外面</strong>：
+\[
+   \sum_{j \in \Omega_i} u_i v_j^2 - \sum_{j \in \Omega_i} r_{ij} v_j = 0
+   \]
+
+因为整个式子都是在算同一个用户 \(i\)，不管 \(j\) 换成哪部电影，\(u_i\) 都是同一个数，可以直接当公因式提出来：
+\[
+   u_i \left(\sum_{j \in \Omega_i} v_j^2\right) = \sum_{j \in \Omega_i} r_{ij} v_j \implies u_i = \frac{\sum_{j \in \Omega_i} r_{ij} v_j}{\sum_{j \in \Omega_i} v_j^2}
+   \]
+</li>
+</ol>
+<p>同理，固定 \(u\) 对每部电影 \(v_j\) 的误差 \(E(v_j) = \sum_{i \in \Omega_j} (u_i v_j - r_{ij})^2\) 求导并令其为 \(0\)，可得完全对称的更新公式（几何上即过原点的最小二乘回归斜率）：</p>
+
+\[
+v_j = \frac{\sum_{i \in \Omega_j} r_{ij} u_i}{\sum_{i \in \Omega_j} u_i^2}
+   \]
+   
+
+<p>如果把所有用户和电影写成列向量 \(u \in \mathbb{R}^{2 \times 1}\)、\(v \in \mathbb{R}^{3 \times 1}\)，并引入<strong>观测评分矩阵 \(R_{\text{obs}}\)</strong> 与 <strong>0-1 掩码矩阵 \(M\)</strong>（已知位置为 \(1\)，缺失位置为 \(0\)）：</p>
+
+\[
+R_{\text{obs}} = \begin{pmatrix} 6 & 4 & 2 \\ 2 & 0 & 2 \end{pmatrix}, \qquad M = \begin{pmatrix} 1 & 1 & 1 \\ 1 & 0 & 1 \end{pmatrix}
+\]
+
+
+<blockquote>
+<p>注：\(R_{\text{obs}}\) 中缺失位置填 \(0\) 仅用于矩阵乘法占位；因为目标函数和分母里都会乘上掩码 \(M\)，所以缺失项不会像“真实评分为 \(0\)”那样被计入误差。</p>
+</blockquote>
+<p>于是目标函数与整轮交替更新都能写成紧凑的<strong>矩阵形式</strong>（\(\odot\) 表示逐元素乘法，\({}^{\odot 2}\) 表示逐元素平方，\(\oslash\) 表示逐元素除法）：</p>
+
+\[
+E(u, v) = \left\| M \odot \left(R_{\text{obs}} - u v^\top\right) \right\|_F^2
+\]
+
+
+
+\[
+u = \left(R_{\text{obs}} v\right) \oslash \left(M v^{\odot 2}\right), \qquad v = \left(R_{\text{obs}}^\top u\right) \oslash \left(M^\top u^{\odot 2}\right)
+\]
+
+
+<p>（等价地，也可以把逐元素除法写成对角矩阵求逆：\(u = \operatorname{diag}(M v^{\odot 2})^{-1} R_{\text{obs}} v\)，\(v = \operatorname{diag}(M^\top u^{\odot 2})^{-1} R_{\text{obs}}^\top u\)。）</p>
+<h4 id="用矩阵形式计算第-2-轮更新"><a href="#用矩阵形式计算第-2-轮更新" class="headerlink" title="用矩阵形式计算第 2 轮更新"></a>用矩阵形式计算第 2 轮更新</h4><ol>
+<li><p><strong>固定 \(v^{(1)} = (1.4,\; 1.0,\; 0.6)^\top\)，更新 \(u^{(2)}\)</strong>：<br>先算逐元素平方 \((v^{(1)})^{\odot 2} = (1.4^2,\; 1.0^2,\; 0.6^2)^\top = (1.96,\; 1.00,\; 0.36)^\top\)，再展开分子与分母：</p>
+
+   \[
+   R_{\text{obs}} v^{(1)} = \begin{pmatrix} 6 & 4 & 2 \\ 2 & 0 & 2 \end{pmatrix} \begin{pmatrix} 1.4 \\ 1.0 \\ 0.6 \end{pmatrix} = \begin{pmatrix} 6\times 1.4 + 4\times 1.0 + 2\times 0.6 \\ 2\times 1.4 + 0\times 1.0 + 2\times 0.6 \end{pmatrix} = \begin{pmatrix} 8.4 + 4.0 + 1.2 \\ 2.8 + 0 + 1.2 \end{pmatrix} = \begin{pmatrix} 13.6 \\ 4.0 \end{pmatrix}
+   \]
+
+
+\[
+   M (v^{(1)})^{\odot 2} = \begin{pmatrix} 1 & 1 & 1 \\ 1 & 0 & 1 \end{pmatrix} \begin{pmatrix} 1.96 \\ 1.00 \\ 0.36 \end{pmatrix} = \begin{pmatrix} 1\times 1.96 + 1\times 1.00 + 1\times 0.36 \\ 1\times 1.96 + 0\times 1.00 + 1\times 0.36 \end{pmatrix} = \begin{pmatrix} 3.32 \\ 2.32 \end{pmatrix}
+   \]
+
+<p>逐元素相除得 \(u^{(2)}\)：</p>
+
+\[
+   u^{(2)} = \begin{pmatrix} 13.6 \\ 4.0 \end{pmatrix} \oslash \begin{pmatrix} 3.32 \\ 2.32 \end{pmatrix} = \begin{pmatrix} 13.6 / 3.32 \\ 4.0 / 2.32 \end{pmatrix} \approx \begin{pmatrix} 4.0964 \\ 1.7241 \end{pmatrix}
+   \]
+
+<p>可以看到，掩码矩阵 \(M\) 自动把电影 B 的 \(1.00\) 从用户 B 的分母中扣除了。</p>
+</li>
+<li><p><strong>固定 \(u^{(2)}\)，更新 \(v^{(2)}\)</strong>（按精确值迭代，展示保留四位小数）：<br>先算逐元素平方 \((u^{(2)})^{\odot 2} \approx (4.0964^2,\; 1.7241^2)^\top \approx (16.7804,\; 2.9727)^\top\)，再展开分子与分母：</p>
+
+\[
+   R_{\text{obs}}^\top u^{(2)} \approx \begin{pmatrix} 6 & 2 \\ 4 & 0 \\ 2 & 2 \end{pmatrix} \begin{pmatrix} 4.0964 \\ 1.7241 \end{pmatrix} = \begin{pmatrix} 6\times 4.0964 + 2\times 1.7241 \\ 4\times 4.0964 + 0\times 1.7241 \\ 2\times 4.0964 + 2\times 1.7241 \end{pmatrix} \approx \begin{pmatrix} 28.0266 \\ 16.3855 \\ 11.6410 \end{pmatrix}
+   \]
+
+
+\[
+   M^\top (u^{(2)})^{\odot 2} \approx \begin{pmatrix} 1 & 1 \\ 1 & 0 \\ 1 & 1 \end{pmatrix} \begin{pmatrix} 16.7804 \\ 2.9727 \end{pmatrix} = \begin{pmatrix} 1\times 16.7804 + 1\times 2.9727 \\ 1\times 16.7804 + 0\times 2.9727 \\ 1\times 16.7804 + 1\times 2.9727 \end{pmatrix} \approx \begin{pmatrix} 19.7530 \\ 16.7804 \\ 19.7530 \end{pmatrix}
+   \]
+
+<p>逐元素相除得 \(v^{(2)}\)：</p>
+
+\[
+   v^{(2)} = \left(R_{\text{obs}}^\top u^{(2)}\right) \oslash \left(M^\top (u^{(2)})^{\odot 2}\right) \approx \begin{pmatrix} 28.0266 / 19.7530 \\ 16.3855 / 16.7804 \\ 11.6410 / 19.7530 \end{pmatrix} \approx \begin{pmatrix} 1.4189 \\ 0.9765 \\ 0.5893 \end{pmatrix}
+   \]
+
+</li>
+<li><p><strong>第 2 轮预测矩阵与误差</strong>：</p>
+
+\[
+   \hat{R}^{(2)} = u^{(2)} (v^{(2)})^\top \approx \begin{pmatrix} 4.0964 \\ 1.7241 \end{pmatrix} \begin{pmatrix} 1.4189 & 0.9765 & 0.5893 \end{pmatrix} \approx \begin{pmatrix} 5.8122 & 4.0000 & 2.4141 \\ 2.4463 & \mathbf{1.6836} & 1.0161 \end{pmatrix}
+   \]
+
+<p>此时已知条目上的总平方误差进一步从 \(1.6000\) 降至 \(E^{(2)} = \left\| M \odot \left(R_{\text{obs}} - \hat{R}^{(2)}\right) \right\|_F^2 \approx 1.3740\)。</p>
+</li>
+</ol>
+<h4 id="迭代收敛过程与最终矩阵分解"><a href="#迭代收敛过程与最终矩阵分解" class="headerlink" title="迭代收敛过程与最终矩阵分解"></a>迭代收敛过程与最终矩阵分解</h4><p>继续按上述矩阵公式交替迭代，误差迅速收敛：</p>
+<table>
+<thead>
+<tr>
+<th align="center">轮次</th>
+<th align="center">用户向量 \(u^\top = (u_1, u_2)\)</th>
+<th align="center">电影向量 \(v^\top = (v_1, v_2, v_3)\)</th>
+<th align="center">总平方误差 \(E\)</th>
+<th align="center">缺失评分预测 \(\hat{r}_{22} = u_2 v_2\)</th>
+</tr>
+</thead>
+<tbody><tr>
+<td align="center">初始</td>
+<td align="center">—</td>
+<td align="center">\((1.0000,\; 1.0000,\; 1.0000)\)</td>
+<td align="center">—</td>
+<td align="center">—</td>
+</tr>
+<tr>
+<td align="center">第 1 轮</td>
+<td align="center">\((4.0000,\; 2.0000)\)</td>
+<td align="center">\((1.4000,\; 1.0000,\; 0.6000)\)</td>
+<td align="center">\(8.0000 \to 1.6000\)</td>
+<td align="center">\(2.0000\)</td>
+</tr>
+<tr>
+<td align="center">第 2 轮</td>
+<td align="center">\((4.0964,\; 1.7241)\)</td>
+<td align="center">\((1.4189,\; 0.9765,\; 0.5893)\)</td>
+<td align="center">\(1.3926 \to 1.3740\)</td>
+<td align="center">\(1.6836\)</td>
+</tr>
+<tr>
+<td align="center">第 3 轮</td>
+<td align="center">\((4.1032,\; 1.7015)\)</td>
+<td align="center">\((1.4202,\; 0.9749,\; 0.5884)\)</td>
+<td align="center">\(1.3727 \to 1.3726\)</td>
+<td align="center">\(1.6587\)</td>
+</tr>
+<tr>
+<td align="center">收敛（第 6 轮起）</td>
+<td align="center">\((4.1037,\; 1.6998)\)</td>
+<td align="center">\((1.4203,\; 0.9747,\; 0.5883)\)</td>
+<td align="center">\(1.3726\)</td>
+<td align="center">\(1.6569\)</td>
+</tr>
+</tbody></table>
+<p>收敛后的矩阵分解与预测结果可写为：</p>
+
+\[
+R = \begin{pmatrix} 6 & 4 & 2 \\ 2 & ? & 2 \end{pmatrix} \approx \hat{R}^* = u^* (v^*)^\top \approx \begin{pmatrix} 4.1037 \\ 1.6998 \end{pmatrix} \begin{pmatrix} 1.4203 & 0.9747 & 0.5883 \end{pmatrix} \approx \begin{pmatrix} 5.8284 & 4.0000 & 2.4142 \\ 2.4142 & \mathbf{1.6569} & 1.0000 \end{pmatrix}
+   \]
+   
+
+<p>对应的已知条目残差矩阵与最终误差为：</p>
+
+\[
+M \odot \left(R_{\text{obs}} - \hat{R}^*\right) \approx \begin{pmatrix} 0.1716 & 0 & -0.4142 \\ -0.4142 & 0 & 1.0000 \end{pmatrix}, \qquad E^* = \left\| M \odot \left(R_{\text{obs}} - \hat{R}^*\right) \right\|_F^2 \approx 1.3726
+\]
+
+
+<p>最终补全结果：用户 B 对电影 B 的预测评分为 \(\hat{r}_{22} \approx 1.66\)。</p>
+<p>这里有两点值得注意：</p>
+<ol>
+<li><strong>为什么最终误差没有降到 \(0\)？</strong> 在电影 A、C 上，用户 A 的评分比是 \(6:2 = 3:1\)，而用户 B 是 \(2:2 = 1:1\)，两行并不成比例（原矩阵秩为 \(2\)）。用 \(1\) 个隐含特征（秩 \(1\) 矩阵 \(u v^\top\)）不可能零误差还原，ALS 找到的是平方误差最小的秩 \(1\) 近似（残差下界约 \(1.3726\)）。</li>
+<li><strong>缩放自由度</strong>：对任意非零常数 \(c\)，\((c u_i)(v_j / c) = u_i v_j\)，因此无正则项时 \(u\) 和 \(v\) 各自的数值尺度依赖初始化，等价缩放前后的预测矩阵 \(\hat{R}\) 完全相同；这并不保证不同初始化一定得到相同的预测矩阵。</li>
+</ol>
+<hr>
+<h2 id="二、推广到-个隐含特征与正则化（矩阵形式）"><a href="#二、推广到-个隐含特征与正则化（矩阵形式）" class="headerlink" title="二、推广到  个隐含特征与正则化（矩阵形式）"></a>二、推广到 \(k\) 个隐含特征与正则化（矩阵形式）</h2><p>实际推荐系统中，单个隐含特征表达能力太弱，通常为 \(m\) 位用户和 \(n\) 部电影各分配 \(k\) 维隐向量 \(\mathbf{u}_i, \mathbf{v}_j \in \mathbb{R}^k\)，按行拼成隐因子矩阵：</p>
+
+\[
+U = \begin{pmatrix} \mathbf{u}_1^\top \\ \vdots \\ \mathbf{u}_m^\top \end{pmatrix} \in \mathbb{R}^{m \times k}, \qquad V = \begin{pmatrix} \mathbf{v}_1^\top \\ \vdots \\ \mathbf{v}_n^\top \end{pmatrix} \in \mathbb{R}^{n \times k}, \qquad \hat{R} = U V^\top \in \mathbb{R}^{m \times n}
+\]
+
+
+<p>为了防止过拟合（例如本例中电影 B 只有 \(1\) 条评分，一旦 \(k > 1\) 就会欠定），并保证各岭回归子问题的系数矩阵正定可逆，在目标函数中加入 \(L_2\) 正则项（\(\lambda > 0\)）：</p>
+
+\[
+E(U, V) = \sum_{(i, j) \in \Omega} \left(r_{ij} - \mathbf{u}_i^\top \mathbf{v}_j\right)^2 + \lambda \left(\sum_{i} \|\mathbf{u}_i\|_2^2 + \sum_{j} \|\mathbf{v}_j\|_2^2\right) = \left\| M \odot \left(R_{\text{obs}} - U V^\top\right) \right\|_F^2 + \lambda\left(\|U\|_F^2 + \|V\|_F^2\right)
+\]
+
+
+<h3 id="闭式更新的矩阵形式"><a href="#闭式更新的矩阵形式" class="headerlink" title="闭式更新的矩阵形式"></a>闭式更新的矩阵形式</h3><h4 id="1-理想情形：无缺失值（-全为-）"><a href="#1-理想情形：无缺失值（-全为-）" class="headerlink" title="1. 理想情形：无缺失值（ 全为 ）"></a>1. 理想情形：无缺失值（\(M\) 全为 \(1\)）</h4><p>若评分矩阵 \(R\) 完整无缺失，对 \(E(U, V) = \|R - U V^\top\|_F^2 + \lambda(\|U\|_F^2 + \|V\|_F^2)\) 直接求矩阵梯度并令其为 \(0\)，整理提取公因式即可<strong>一步完成整张矩阵的全局更新</strong>：</p>
+
+\[
+\frac{\partial E}{\partial U} = -2(R - U V^\top)V + 2\lambda U = 0 \implies U\left(V^\top V + \lambda I_k\right) = R V \implies U = R V \left(V^\top V + \lambda I_k\right)^{-1}
+\]
+
+
+
+\[
+\frac{\partial E}{\partial V} = -2(R - U V^\top)^\top U + 2\lambda V = 0 \implies V\left(U^\top U + \lambda I_k\right) = R^\top U \implies V = R^\top U \left(U^\top U + \lambda I_k\right)^{-1}
+\]
+
+
+<h4 id="2-一般情形：存在缺失值（引入对角掩码矩阵）"><a href="#2-一般情形：存在缺失值（引入对角掩码矩阵）" class="headerlink" title="2. 一般情形：存在缺失值（引入对角掩码矩阵）"></a>2. 一般情形：存在缺失值（引入对角掩码矩阵）</h4><p>真实推荐矩阵存在大量缺失，不同用户评过分的电影子集 \(\Omega_i\) 各不相同，无法共用同一个 \((V^\top V + \lambda I_k)^{-1}\)。将掩码矩阵 \(M\) 的第 \(i\) 行做成对角矩阵 \(D_i = \operatorname{diag}(M_{i,1}, \dots, M_{i,n}) \in \mathbb{R}^{n \times n}\)，第 \(j\) 列做成对角矩阵 \(\tilde{D}_j = \operatorname{diag}(M_{1,j}, \dots, M_{m,j}) \in \mathbb{R}^{m \times m}\)。</p>
+<p>以固定 \(V\)、更新单个用户向量 \(\mathbf{u}_i \in \mathbb{R}^k\) 为例，推导与单特征情形完全平行：</p>
+<ol>
+<li><strong>写出用户 \(i\) 的带正则误差</strong>：
+   \[
+   E(\mathbf{u}_i) = \sum_{j \in \Omega_i} \left(\mathbf{v}_j^\top \mathbf{u}_i - r_{ij}\right)^2 + \lambda \mathbf{u}_i^\top \mathbf{u}_i
+   \]
+</li>
+<li><strong>对向量 \(\mathbf{u}_i\) 求梯度并令其为 \(\mathbf{0}\)</strong>（链式法则：\(\nabla_{\mathbf{u}_i}(\mathbf{v}_j^\top \mathbf{u}_i) = \mathbf{v}_j\)，\(\nabla_{\mathbf{u}_i}(\mathbf{u}_i^\top \mathbf{u}_i) = 2\mathbf{u}_i\)）：
+\[
+   \nabla_{\mathbf{u}_i} E = \sum_{j \in \Omega_i} 2\left(\mathbf{v}_j^\top \mathbf{u}_i - r_{ij}\right)\mathbf{v}_j + 2\lambda \mathbf{u}_i = \mathbf{0}
+   \]
+</li>
+<li><strong>两边除以 \(2\)，把公共向量 \(\mathbf{u}_i\) 提到求和号右侧</strong>：<br>因为 \(\mathbf{v}_j^\top \mathbf{u}_i\) 是标量，可写到 \(\mathbf{v}_j\) 右侧得到 \((\mathbf{v}_j^\top \mathbf{u}_i)\mathbf{v}_j = \mathbf{v}_j(\mathbf{v}_j^\top \mathbf{u}_i) = (\mathbf{v}_j \mathbf{v}_j^\top)\mathbf{u}_i\)，从而把与 \(j\) 无关的 \(\mathbf{u}_i\) 提出来：
+\[
+   \left(\sum_{j \in \Omega_i} \mathbf{v}_j \mathbf{v}_j^\top + \lambda I_k\right) \mathbf{u}_i = \sum_{j \in \Omega_i} r_{ij} \mathbf{v}_j
+   \]
+</li>
+</ol>
+<p>将求和写成矩阵形式（\(\sum_{j \in \Omega_i} \mathbf{v}_j \mathbf{v}_j^\top = V^\top D_i V = V_{\Omega_i}^\top V_{\Omega_i}\)，\(\sum_{j \in \Omega_i} r_{ij}\mathbf{v}_j = V^\top \mathbf{r}_{i,\cdot}^{\text{obs}} = V_{\Omega_i}^\top \mathbf{r}_i\)），两边左乘逆矩阵即得岭回归（Ridge Regression）形式的闭式解。实际编程宜直接用 <code>np.linalg.solve(A, b)</code> 求解线性方程组，无需显式求逆：</p>
+<ul>
+<li><p><strong>固定 \(V\)，更新用户 \(\mathbf{u}_i\)</strong>（\(\mathbf{r}_{i,\cdot}^{\text{obs}} \in \mathbb{R}^{n \times 1}\) 为 \(R_{\text{obs}}\) 第 \(i\) 行的转置）：</p>
+
+\[
+  \mathbf{u}_i = \left(V^\top D_i V + \lambda I_k\right)^{-1} V^\top \mathbf{r}_{i,\cdot}^{\text{obs}} = \left(V_{\Omega_i}^\top V_{\Omega_i} + \lambda I_k\right)^{-1} V_{\Omega_i}^\top \mathbf{r}_i
+  \]
+
+</li>
+<li><p><strong>固定 \(U\)，更新电影 \(\mathbf{v}_j\)</strong>（同理对 \(\mathbf{v}_j\) 求梯度并令其为 \(\mathbf{0}\)，\(\mathbf{r}_{\cdot,j}^{\text{obs}} \in \mathbb{R}^{m \times 1}\) 为 \(R_{\text{obs}}\) 第 \(j\) 列）：</p>
+
+\[
+  \mathbf{v}_j = \left(U^\top \tilde{D}_j U + \lambda I_k\right)^{-1} U^\top \mathbf{r}_{\cdot,j}^{\text{obs}} = \left(U_{\Omega_j}^\top U_{\Omega_j} + \lambda I_k\right)^{-1} U_{\Omega_j}^\top \mathbf{r}_{\cdot j}
+  \]
+</li>
+</ul>
+<p>其中 \(V_{\Omega_i} \in \mathbb{R}^{|\Omega_i| \times k}\) 是把缺失行删去后的压缩子矩阵，\(\mathbf{r}_i \in \mathbb{R}^{|\Omega_i|}\) 是对应评分列向量（与带 \(D_i\) 的全矩阵写法完全等价，且因 \(R_{\text{obs}}\) 缺失位已置 \(0\)，有 \(V^\top D_i \mathbf{r}_{i,\cdot}^{\text{obs}} = V^\top \mathbf{r}_{i,\cdot}^{\text{obs}}\)）。当 \(k = 1, \lambda = 0\) 时，\(V^\top D_i V\) 退化为标量 \(\sum_{j \in \Omega_i} v_j^2\)，立即回到第一节的掩码矩阵公式。</p>
+<h3 id="矩阵计算示例（）"><a href="#矩阵计算示例（）" class="headerlink" title="矩阵计算示例（）"></a>矩阵计算示例（\(k = 2,\; \lambda = 1\)）</h3><p>沿用第一节同一份观测矩阵 \(R_{\text{obs}} = \begin{pmatrix} 6 & 4 & 2 \\ 2 & 0 & 2 \end{pmatrix}\) 与掩码矩阵 \(M = \begin{pmatrix} 1 & 1 & 1 \\ 1 & 0 & 1 \end{pmatrix}\)，设隐含特征维度 \(k = 2\)、正则系数 \(\lambda = 1\)，取初始电影矩阵：</p>
+
+\[
+V^{(0)} = \begin{pmatrix} 1 & 0 \\ 1 & 1 \\ 0 & 1 \end{pmatrix}
+   \]
+   
+
+<h4 id="1-固定-，更新用户矩阵"><a href="#1-固定-，更新用户矩阵" class="headerlink" title="1. 固定 ，更新用户矩阵 "></a>1. 固定 \(V^{(0)}\)，更新用户矩阵 \(U^{(1)}\)</h4><ul>
+<li><p><strong>用户 A</strong>（\(D_1 = \operatorname{diag}(1, 1, 1) = I_3\)）：</p>
+
+  \[
+  \mathbf{u}_1^{(1)} = \left(\begin{pmatrix} 1 & 1 & 0 \\ 0 & 1 & 1 \end{pmatrix}\begin{pmatrix} 1 & 0 \\ 1 & 1 \\ 0 & 1 \end{pmatrix} + \begin{pmatrix} 1 & 0 \\ 0 & 1 \end{pmatrix}\right)^{-1} \begin{pmatrix} 1 & 1 & 0 \\ 0 & 1 & 1 \end{pmatrix}\begin{pmatrix} 6 \\ 4 \\ 2 \end{pmatrix} = \begin{pmatrix} 3 & 1 \\ 1 & 3 \end{pmatrix}^{-1}\begin{pmatrix} 10 \\ 6 \end{pmatrix} = \begin{pmatrix} 3 \\ 1 \end{pmatrix}
+  \]
+
+</li>
+<li><p><strong>用户 B</strong>（\(D_2 = \operatorname{diag}(1, 0, 1)\)，电影 B 缺失被掩码置零）：</p>
+
+\[
+  \mathbf{u}_2^{(1)} = \left(\begin{pmatrix} 1 & 1 & 0 \\ 0 & 1 & 1 \end{pmatrix}\begin{pmatrix} 1 & 0 & 0 \\ 0 & 0 & 0 \\ 0 & 0 & 1 \end{pmatrix}\begin{pmatrix} 1 & 0 \\ 1 & 1 \\ 0 & 1 \end{pmatrix} + \begin{pmatrix} 1 & 0 \\ 0 & 1 \end{pmatrix}\right)^{-1} \begin{pmatrix} 1 & 1 & 0 \\ 0 & 1 & 1 \end{pmatrix}\begin{pmatrix} 2 \\ 0 \\ 2 \end{pmatrix} = \begin{pmatrix} 2 & 0 \\ 0 & 2 \end{pmatrix}^{-1}\begin{pmatrix} 2 \\ 2 \end{pmatrix} = \begin{pmatrix} 1 \\ 1 \end{pmatrix}
+  \]
+</li>
+</ul>
+<p>按行拼成用户矩阵：\(U^{(1)} = \begin{pmatrix} 3 & 1 \\ 1 & 1 \end{pmatrix}\)。</p>
+<h4 id="2-固定-，更新电影矩阵"><a href="#2-固定-，更新电影矩阵" class="headerlink" title="2. 固定 ，更新电影矩阵 "></a>2. 固定 \(U^{(1)}\)，更新电影矩阵 \(V^{(1)}\)</h4><ul>
+<li><p><strong>电影 A 与电影 C</strong>（\(\tilde{D}_1 = \tilde{D}_3 = I_2\)，共享同一个逆矩阵）：</p>
+
+\[
+  (U^{(1)})^\top I_2 U^{(1)} + I_2 = \begin{pmatrix} 3 & 1 \\ 1 & 1 \end{pmatrix}\begin{pmatrix} 3 & 1 \\ 1 & 1 \end{pmatrix} + \begin{pmatrix} 1 & 0 \\ 0 & 1 \end{pmatrix} = \begin{pmatrix} 11 & 4 \\ 4 & 3 \end{pmatrix}
+  \]
+
+
+\[
+  \mathbf{v}_1^{(1)} = \begin{pmatrix} 11 & 4 \\ 4 & 3 \end{pmatrix}^{-1}\begin{pmatrix} 3 & 1 \\ 1 & 1 \end{pmatrix}\begin{pmatrix} 6 \\ 2 \end{pmatrix} = \begin{pmatrix} 11 & 4 \\ 4 & 3 \end{pmatrix}^{-1}\begin{pmatrix} 20 \\ 8 \end{pmatrix} = \frac{1}{17}\begin{pmatrix} 28 \\ 8 \end{pmatrix} \approx \begin{pmatrix} 1.6471 \\ 0.4706 \end{pmatrix}
+  \]
+
+
+\[
+  \mathbf{v}_3^{(1)} = \begin{pmatrix} 11 & 4 \\ 4 & 3 \end{pmatrix}^{-1}\begin{pmatrix} 3 & 1 \\ 1 & 1 \end{pmatrix}\begin{pmatrix} 2 \\ 2 \end{pmatrix} = \begin{pmatrix} 11 & 4 \\ 4 & 3 \end{pmatrix}^{-1}\begin{pmatrix} 8 \\ 4 \end{pmatrix} = \frac{1}{17}\begin{pmatrix} 8 \\ 12 \end{pmatrix} \approx \begin{pmatrix} 0.4706 \\ 0.7059 \end{pmatrix}
+  \]
+
+</li>
+<li><p><strong>电影 B</strong>（\(\tilde{D}_2 = \operatorname{diag}(1, 0)\)，仅有 \(1\) 条已知评分，\(|\Omega_2| = 1 < k = 2\)）：</p>
+
+\[
+  (U^{(1)})^\top \tilde{D}_2 U^{(1)} = \begin{pmatrix} 3 & 1 \\ 1 & 1 \end{pmatrix}\begin{pmatrix} 1 & 0 \\ 0 & 0 \end{pmatrix}\begin{pmatrix} 3 & 1 \\ 1 & 1 \end{pmatrix} = \begin{pmatrix} 9 & 3 \\ 3 & 1 \end{pmatrix} \quad \text{（行列式为 } 0\text{，奇异不可逆）}
+  \]
+
+<p>加上正则项 \(\lambda I_2 = I_2\) 后才变为正定可逆矩阵：</p>
+
+\[
+  \mathbf{v}_2^{(1)} = \left(\begin{pmatrix} 9 & 3 \\ 3 & 1 \end{pmatrix} + \begin{pmatrix} 1 & 0 \\ 0 & 1 \end{pmatrix}\right)^{-1}\begin{pmatrix} 3 & 1 \\ 1 & 1 \end{pmatrix}\begin{pmatrix} 4 \\ 0 \end{pmatrix} = \begin{pmatrix} 10 & 3 \\ 3 & 2 \end{pmatrix}^{-1}\begin{pmatrix} 12 \\ 4 \end{pmatrix} = \frac{1}{11}\begin{pmatrix} 12 \\ 4 \end{pmatrix} \approx \begin{pmatrix} 1.0909 \\ 0.3636 \end{pmatrix}
+  \]
+</li>
+</ul>
+<h4 id="3-预测矩阵、误差追踪与收敛结果"><a href="#3-预测矩阵、误差追踪与收敛结果" class="headerlink" title="3. 预测矩阵、误差追踪与收敛结果"></a>3. 预测矩阵、误差追踪与收敛结果</h4><p>第 1 轮迭代后的预测矩阵为：</p>
+
+\[
+\hat{R}^{(1)} = U^{(1)} (V^{(1)})^\top \approx \begin{pmatrix} 3 & 1 \\ 1 & 1 \end{pmatrix}\begin{pmatrix} 1.6471 & 1.0909 & 0.4706 \\ 0.4706 & 0.3636 & 0.7059 \end{pmatrix} \approx \begin{pmatrix} 5.4118 & 3.6364 & 2.1176 \\ 2.1176 & \mathbf{1.4545} & 1.1765 \end{pmatrix}
+  \]
+  
+
+<p>继续交替迭代至收敛（\(\lambda = 1\)）：</p>
+
+\[
+\hat{R}^* = U^* (V^*)^\top \approx \begin{pmatrix} 2.3448 & 0.7905 \\ 0.7233 & 0.7572 \end{pmatrix}\begin{pmatrix} 1.9736 & 1.3168 & 0.6264 \\ 0.6907 & 0.4439 & 0.7239 \end{pmatrix} \approx \begin{pmatrix} 5.1736 & 3.4384 & 2.0410 \\ 1.9505 & \mathbf{1.2885} & 1.0012 \end{pmatrix}
+\]
+
+
+<p>把各阶段的<strong>已知条目拟合误差</strong>、<strong>正则惩罚项</strong>与<strong>总目标函数值 \(E(U, V)\)</strong> 算出来（其中更新 \(U^{(1)}\) 后，\(U^{(1)}(V^{(0)})^\top = \begin{pmatrix} 3 & 4 & 1 \\ 1 & 2 & 1 \end{pmatrix}\)，拟合误差为 \(3^2 + 0^2 + 1^2 + 1^2 + 1^2 = 12\)，\(\|U^{(1)}\|_F^2 = 12\)，\(\|V^{(0)}\|_F^2 = 4\)）：</p>
+<table>
+<thead>
+<tr>
+<th align="left">阶段（\(k = 2,\; \lambda = 1\)）</th>
+<th align="center">已知条目拟合误差 \(\Vert M \odot (R_{\text{obs}} - UV^\top)\Vert_F^2\)</th>
+<th align="center">正则项 \(\Vert U\Vert_F^2 + \Vert V\Vert_F^2\)</th>
+<th align="center">总目标函数 \(E(U, V)\)</th>
+</tr>
+</thead>
+<tbody><tr>
+<td align="left">更新 \(U^{(1)}\) 后（\(V^{(0)}\) 固定）</td>
+<td align="center">\(12.0000\)</td>
+<td align="center">\(12.0000 + 4.0000 = 16.0000\)</td>
+<td align="center">\(28.0000\)</td>
+</tr>
+<tr>
+<td align="left">第 1 轮结束（更新 \(V^{(1)}\) 后）</td>
+<td align="center">\(1.1841\)</td>
+<td align="center">\(12.0000 + 4.9763 = 16.9763\)</td>
+<td align="center">\(18.1604\)</td>
+</tr>
+<tr>
+<td align="left">收敛后（\(U^*, V^*\)）</td>
+<td align="center">\(2.0000\)</td>
+<td align="center">\(7.2194 + 7.2194 = 14.4388\)</td>
+<td align="center">\(16.4388\)</td>
+</tr>
+</tbody></table>
+<p>这组数值说明了正则项 \(\lambda I_k\) 的三个作用：</p>
+<ol>
+<li><strong>为什么纯拟合误差反而从 \(1.1841\) 上升到了 \(2.0000\)？</strong> 加入 \(\lambda = 1\) 后，ALS 每步单调不增的对象不再是纯拟合误差，而是<strong>拟合误差 + 正则惩罚的总目标 \(E(U, V)\)</strong>（\(28.0000 \to 18.1604 \to 16.4388\) 严格递减）。模型主动牺牲了一部分拟合精度，换取更小的参数范数（正则项从 \(16.9763\) 压低到 \(14.4388\)）。对仅有 \(5\) 条评分的微型矩阵，\(\lambda = 1\) 的收缩较明显；若改取较小的 \(\lambda = 0.1\)，收敛后的预测矩阵变为 \(\begin{pmatrix} 5.92 & 3.94 & 2.00 \\ 2.00 & \mathbf{1.29} & 1.90 \end{pmatrix}\)，已知条目的拟合误差降至 \(0.02\)。</li>
+<li><strong>尺度自动拉平的数值证据</strong>：第 1 轮结束时 \(\|U^{(1)}\|_F^2 = 12.0000\) 远大于 \(\|V^{(1)}\|_F^2 = 4.9763\)，而收敛时恰好满足 \(\|U^*\|_F^2 = \|V^*\|_F^2 \approx 7.2194\)（由驻点条件 \(\operatorname{tr}(U^\top \nabla_U E) = \operatorname{tr}(V^\top \nabla_V E) = 0\) 可直接推出 \(\lambda \|U^*\|_F^2 = \lambda \|V^*\|_F^2\)）。这正是 \(L_2\) 正则项“约束 \(U, V\) 尺度平衡”的直接体现。</li>
+<li><strong>保证矩阵必然可逆</strong>：如上面电影 B 处，当 \(|\Omega_j| < k\) 时 \(U^\top \tilde{D}_j U\) 必然秩亏奇异，加上 \(+\lambda I_k\) 可使其成为严格正定矩阵，便于稳定求解。</li>
+</ol>
+<hr>
+<h2 id="三、ALS-的特点与适用场景"><a href="#三、ALS-的特点与适用场景" class="headerlink" title="三、ALS 的特点与适用场景"></a>三、ALS 的特点与适用场景</h2><ul>
+<li><strong>天然处理缺失值</strong>：只在已知集合 \(\Omega\) 上建模，避免把“未评分”误当成“评分为 0”。</li>
+<li><strong>无需调学习率</strong>：每步直接求闭式解，目标函数单调不增，所需轮数取决于问题、初始化和停止条件（但原问题非凸，适当条件下可收敛到驻点，不保证局部或全局最优）。</li>
+<li><strong>天然适合并行与分布式计算</strong>：固定 \(V\) 时所有用户的 \(\mathbf{u}_i\) 彼此独立，固定 \(U\) 时所有物品的 \(\mathbf{v}_j\) 彼此独立，很容易在 Spark 等集群上并行求解（相比之下，SGD 并行更新共享参数时需要处理冲突或同步）。</li>
+<li><strong>主要局限</strong>：每次更新需构建并求解 \(k \times k\) 线性方程组（单个用户复杂度 \(O(|\Omega_i|k^2 + k^3)\)），因此隐特征维度 \(k\) 不宜过大（工程中常取几十到几百）；另外与所有纯协同过滤方法一样，无法直接解决无任何交互记录的<strong>冷启动</strong>问题。</li>
+</ul>
+
+    </div>
+
+    
+    
+    
+
+    <footer class="post-footer">
+
+        
+
+          <div class="post-nav">
+            <div class="post-nav-item">
+                <a href="/2026/12/13/gpt2-rlhf/" rel="prev" title="强化学习对齐 GPT-2：从奖励模型、PPO 到 Reward Hacking">
+                  <i class="fa fa-angle-left"></i> 强化学习对齐 GPT-2：从奖励模型、PPO 到 Reward Hacking
+                </a>
+            </div>
+            <div class="post-nav-item">
+            </div>
+          </div>
+    </footer>
+  </article>
+</div>
+
+
+
+
+
+
+</div>
+  </main>
+
+  <footer class="footer">
+    <div class="footer-inner">
+
+  <div class="copyright">
+    &copy; 
+    <span itemprop="copyrightYear">2026</span>
+    <span class="with-love">
+      <i class="fa fa-heart"></i>
+    </span>
+    <span class="author" itemprop="copyrightHolder">ch1seb2ger</span>
+  </div>
+  <div class="powered-by">Powered by <a href="https://hexo.io/" rel="noopener" target="_blank">Hexo</a> & <a href="https://theme-next.js.org/muse/" rel="noopener" target="_blank">NexT.Muse</a>
+  </div>
+
+    </div>
+  </footer>
+
+  
+  <div class="toggle sidebar-toggle" role="button">
+    <span class="toggle-line"></span>
+    <span class="toggle-line"></span>
+    <span class="toggle-line"></span>
+  </div>
+  <div class="back-to-top" role="button" aria-label="Back to top">
+    <i class="fa fa-arrow-up fa-lg"></i>
+    <span>0%</span>
+  </div>
+
+<noscript>
+  <div class="noscript-warning">Theme NexT works best with JavaScript enabled</div>
+</noscript>
+
+</body>
+</html>
