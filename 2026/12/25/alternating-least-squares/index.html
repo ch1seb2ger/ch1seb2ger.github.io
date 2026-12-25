@@ -28,7 +28,7 @@
 <meta property="og:description" content="含缺失值的矩阵无法直接套用针对完整矩阵的标准 SVD 低秩近似。本文从一个可手算的评分矩阵出发，推导交替最小二乘的更新公式，并展示掩码、隐含特征维度和正则化如何影响数据补全。">
 <meta property="og:locale" content="en_US">
 <meta property="article:published_time" content="2026-12-25T02:36:03.000Z">
-<meta property="article:modified_time" content="2026-12-25T02:37:49.944Z">
+<meta property="article:modified_time" content="2026-12-25T02:49:31.936Z">
 <meta property="article:author" content="ch1seb2ger">
 <meta name="twitter:card" content="summary">
 
@@ -228,7 +228,7 @@
       <span class="post-meta-item-text">Posted on</span>
       
 
-      <time title="Created: 2026-12-25 10:36:03 / Modified: 10:37:49" itemprop="dateCreated datePublished" datetime="2026-12-25T10:36:03+08:00">2026-12-25</time>
+      <time title="Created: 2026-12-25 10:36:03 / Modified: 10:49:31" itemprop="dateCreated datePublished" datetime="2026-12-25T10:36:03+08:00">2026-12-25</time>
     </span>
     <span class="post-meta-item">
       <span class="post-meta-item-icon">
@@ -375,8 +375,13 @@ E = (6-4)^2 + (4-4)^2 + (2-4)^2 + (2-2)^2 + (2-2)^2 = 4 + 0 + 4 + 0 + 0 = 8
 <p>总平方误差从 \(8\) 骤降至：</p>
 
 \[
-E = (6 - 5.6)^2 + (4 - 4.0)^2 + (2 - 2.4)^2 + (2 - 2.8)^2 + (2 - 1.2)^2 = 0.16 + 0 + 0.16 + 0.64 + 0.64 = 1.6
-  \]
+\begin{aligned}
+E &= (6 - 5.6)^2 + (4 - 4.0)^2 + (2 - 2.4)^2 \\
+&\quad{}+ (2 - 2.8)^2 + (2 - 1.2)^2 \\
+&= 0.16 + 0 + 0.16 + 0.64 + 0.64 \\
+&= 1.6
+\end{aligned}
+\]
   
 
 <h3 id="第-2-轮迭代与收敛结果（矩阵形式）"><a href="#第-2-轮迭代与收敛结果（矩阵形式）" class="headerlink" title="第 2 轮迭代与收敛结果（矩阵形式）"></a>第 2 轮迭代与收敛结果（矩阵形式）</h3><h4 id="从手算到一般闭式更新公式"><a href="#从手算到一般闭式更新公式" class="headerlink" title="从手算到一般闭式更新公式"></a>从手算到一般闭式更新公式</h4><p>刚才第 1 轮是拿具体数字求导，现在把数字换成字母 \(r_{ij}\) 和 \(v_j\)，推导过程完全一样（设 \(\Omega_i\) 为用户 \(i\) 评过分的电影集合，\(\Omega_j\) 为给电影 \(j\) 评过分的用户集合）：</p>
@@ -398,8 +403,13 @@ E = (6 - 5.6)^2 + (4 - 4.0)^2 + (2 - 2.4)^2 + (2 - 2.8)^2 + (2 - 1.2)^2 = 0.16 +
 
 因为整个式子都是在算同一个用户 \(i\)，不管 \(j\) 换成哪部电影，\(u_i\) 都是同一个数，可以直接当公因式提出来：
 \[
-   u_i \left(\sum_{j \in \Omega_i} v_j^2\right) = \sum_{j \in \Omega_i} r_{ij} v_j \implies u_i = \frac{\sum_{j \in \Omega_i} r_{ij} v_j}{\sum_{j \in \Omega_i} v_j^2}
-   \]
+\begin{aligned}
+u_i \left(\sum_{j \in \Omega_i} v_j^2\right)
+&= \sum_{j \in \Omega_i} r_{ij} v_j \\
+\implies u_i
+&= \frac{\sum_{j \in \Omega_i} r_{ij} v_j}{\sum_{j \in \Omega_i} v_j^2}
+\end{aligned}
+\]
 </li>
 </ol>
 <p>同理，固定 \(u\) 对每部电影 \(v_j\) 的误差 \(E(v_j) = \sum_{i \in \Omega_j} (u_i v_j - r_{ij})^2\) 求导并令其为 \(0\)，可得完全对称的更新公式（几何上即过原点的最小二乘回归斜率）：</p>
@@ -412,7 +422,10 @@ v_j = \frac{\sum_{i \in \Omega_j} r_{ij} u_i}{\sum_{i \in \Omega_j} u_i^2}
 <p>如果把所有用户和电影写成列向量 \(u \in \mathbb{R}^{2 \times 1}\)、\(v \in \mathbb{R}^{3 \times 1}\)，并引入<strong>观测评分矩阵 \(R_{\text{obs}}\)</strong> 与 <strong>0-1 掩码矩阵 \(M\)</strong>（已知位置为 \(1\)，缺失位置为 \(0\)）：</p>
 
 \[
-R_{\text{obs}} = \begin{pmatrix} 6 & 4 & 2 \\ 2 & 0 & 2 \end{pmatrix}, \qquad M = \begin{pmatrix} 1 & 1 & 1 \\ 1 & 0 & 1 \end{pmatrix}
+\begin{aligned}
+R_{\text{obs}} &= \begin{pmatrix} 6 & 4 & 2 \\ 2 & 0 & 2 \end{pmatrix}, \\
+M &= \begin{pmatrix} 1 & 1 & 1 \\ 1 & 0 & 1 \end{pmatrix}
+\end{aligned}
 \]
 
 
@@ -428,7 +441,10 @@ E(u, v) = \left\| M \odot \left(R_{\text{obs}} - u v^\top\right) \right\|_F^2
 
 
 \[
-u = \left(R_{\text{obs}} v\right) \oslash \left(M v^{\odot 2}\right), \qquad v = \left(R_{\text{obs}}^\top u\right) \oslash \left(M^\top u^{\odot 2}\right)
+\begin{aligned}
+u &= \left(R_{\text{obs}} v\right) \oslash \left(M v^{\odot 2}\right), \\
+v &= \left(R_{\text{obs}}^\top u\right) \oslash \left(M^\top u^{\odot 2}\right)
+\end{aligned}
 \]
 
 
@@ -437,45 +453,74 @@ u = \left(R_{\text{obs}} v\right) \oslash \left(M v^{\odot 2}\right), \qquad v =
 <li><p><strong>固定 \(v^{(1)} = (1.4,\; 1.0,\; 0.6)^\top\)，更新 \(u^{(2)}\)</strong>：<br>先算逐元素平方 \((v^{(1)})^{\odot 2} = (1.4^2,\; 1.0^2,\; 0.6^2)^\top = (1.96,\; 1.00,\; 0.36)^\top\)，再展开分子与分母：</p>
 
    \[
-   R_{\text{obs}} v^{(1)} = \begin{pmatrix} 6 & 4 & 2 \\ 2 & 0 & 2 \end{pmatrix} \begin{pmatrix} 1.4 \\ 1.0 \\ 0.6 \end{pmatrix} = \begin{pmatrix} 6\times 1.4 + 4\times 1.0 + 2\times 0.6 \\ 2\times 1.4 + 0\times 1.0 + 2\times 0.6 \end{pmatrix} = \begin{pmatrix} 8.4 + 4.0 + 1.2 \\ 2.8 + 0 + 1.2 \end{pmatrix} = \begin{pmatrix} 13.6 \\ 4.0 \end{pmatrix}
-   \]
+\begin{aligned}
+R_{\text{obs}} v^{(1)} &= \begin{pmatrix} 6 & 4 & 2 \\ 2 & 0 & 2 \end{pmatrix} \begin{pmatrix} 1.4 \\ 1.0 \\ 0.6 \end{pmatrix} \\
+&= \begin{pmatrix} 6\times 1.4 + 4\times 1.0 + 2\times 0.6 \\ 2\times 1.4 + 0\times 1.0 + 2\times 0.6 \end{pmatrix} \\
+&= \begin{pmatrix} 8.4 + 4.0 + 1.2 \\ 2.8 + 0 + 1.2 \end{pmatrix} \\
+&= \begin{pmatrix} 13.6 \\ 4.0 \end{pmatrix}
+\end{aligned}
+\]
 
 
 \[
-   M (v^{(1)})^{\odot 2} = \begin{pmatrix} 1 & 1 & 1 \\ 1 & 0 & 1 \end{pmatrix} \begin{pmatrix} 1.96 \\ 1.00 \\ 0.36 \end{pmatrix} = \begin{pmatrix} 1\times 1.96 + 1\times 1.00 + 1\times 0.36 \\ 1\times 1.96 + 0\times 1.00 + 1\times 0.36 \end{pmatrix} = \begin{pmatrix} 3.32 \\ 2.32 \end{pmatrix}
-   \]
+\begin{aligned}
+M (v^{(1)})^{\odot 2} &= \begin{pmatrix} 1 & 1 & 1 \\ 1 & 0 & 1 \end{pmatrix} \begin{pmatrix} 1.96 \\ 1.00 \\ 0.36 \end{pmatrix} \\
+&= \begin{pmatrix} 1\times 1.96 + 1\times 1.00 + 1\times 0.36 \\ 1\times 1.96 + 0\times 1.00 + 1\times 0.36 \end{pmatrix} \\
+&= \begin{pmatrix} 3.32 \\ 2.32 \end{pmatrix}
+\end{aligned}
+\]
 
 <p>逐元素相除得 \(u^{(2)}\)：</p>
 
 \[
-   u^{(2)} = \begin{pmatrix} 13.6 \\ 4.0 \end{pmatrix} \oslash \begin{pmatrix} 3.32 \\ 2.32 \end{pmatrix} = \begin{pmatrix} 13.6 / 3.32 \\ 4.0 / 2.32 \end{pmatrix} \approx \begin{pmatrix} 4.0964 \\ 1.7241 \end{pmatrix}
-   \]
+\begin{aligned}
+u^{(2)} &= \begin{pmatrix} 13.6 \\ 4.0 \end{pmatrix} \oslash \begin{pmatrix} 3.32 \\ 2.32 \end{pmatrix} \\
+&= \begin{pmatrix} 13.6 / 3.32 \\ 4.0 / 2.32 \end{pmatrix} \\
+&\approx \begin{pmatrix} 4.0964 \\ 1.7241 \end{pmatrix}
+\end{aligned}
+\]
 
 <p>可以看到，掩码矩阵 \(M\) 自动把电影 B 的 \(1.00\) 从用户 B 的分母中扣除了。</p>
 </li>
 <li><p><strong>固定 \(u^{(2)}\)，更新 \(v^{(2)}\)</strong>（按精确值迭代，展示保留四位小数）：<br>先算逐元素平方 \((u^{(2)})^{\odot 2} \approx (4.0964^2,\; 1.7241^2)^\top \approx (16.7804,\; 2.9727)^\top\)，再展开分子与分母：</p>
 
 \[
-   R_{\text{obs}}^\top u^{(2)} \approx \begin{pmatrix} 6 & 2 \\ 4 & 0 \\ 2 & 2 \end{pmatrix} \begin{pmatrix} 4.0964 \\ 1.7241 \end{pmatrix} = \begin{pmatrix} 6\times 4.0964 + 2\times 1.7241 \\ 4\times 4.0964 + 0\times 1.7241 \\ 2\times 4.0964 + 2\times 1.7241 \end{pmatrix} \approx \begin{pmatrix} 28.0266 \\ 16.3855 \\ 11.6410 \end{pmatrix}
-   \]
+\begin{aligned}
+R_{\text{obs}}^\top u^{(2)} &\approx \begin{pmatrix} 6 & 2 \\ 4 & 0 \\ 2 & 2 \end{pmatrix} \begin{pmatrix} 4.0964 \\ 1.7241 \end{pmatrix} \\
+&= \begin{pmatrix} 6\times 4.0964 + 2\times 1.7241 \\ 4\times 4.0964 + 0\times 1.7241 \\ 2\times 4.0964 + 2\times 1.7241 \end{pmatrix} \\
+&\approx \begin{pmatrix} 28.0266 \\ 16.3855 \\ 11.6410 \end{pmatrix}
+\end{aligned}
+\]
 
 
 \[
-   M^\top (u^{(2)})^{\odot 2} \approx \begin{pmatrix} 1 & 1 \\ 1 & 0 \\ 1 & 1 \end{pmatrix} \begin{pmatrix} 16.7804 \\ 2.9727 \end{pmatrix} = \begin{pmatrix} 1\times 16.7804 + 1\times 2.9727 \\ 1\times 16.7804 + 0\times 2.9727 \\ 1\times 16.7804 + 1\times 2.9727 \end{pmatrix} \approx \begin{pmatrix} 19.7530 \\ 16.7804 \\ 19.7530 \end{pmatrix}
-   \]
+\begin{aligned}
+M^\top (u^{(2)})^{\odot 2} &\approx \begin{pmatrix} 1 & 1 \\ 1 & 0 \\ 1 & 1 \end{pmatrix} \begin{pmatrix} 16.7804 \\ 2.9727 \end{pmatrix} \\
+&= \begin{pmatrix} 1\times 16.7804 + 1\times 2.9727 \\ 1\times 16.7804 + 0\times 2.9727 \\ 1\times 16.7804 + 1\times 2.9727 \end{pmatrix} \\
+&\approx \begin{pmatrix} 19.7530 \\ 16.7804 \\ 19.7530 \end{pmatrix}
+\end{aligned}
+\]
 
 <p>逐元素相除得 \(v^{(2)}\)：</p>
 
 \[
-   v^{(2)} = \left(R_{\text{obs}}^\top u^{(2)}\right) \oslash \left(M^\top (u^{(2)})^{\odot 2}\right) \approx \begin{pmatrix} 28.0266 / 19.7530 \\ 16.3855 / 16.7804 \\ 11.6410 / 19.7530 \end{pmatrix} \approx \begin{pmatrix} 1.4189 \\ 0.9765 \\ 0.5893 \end{pmatrix}
-   \]
+\begin{aligned}
+v^{(2)} &= \left(R_{\text{obs}}^\top u^{(2)}\right) \oslash \left(M^\top (u^{(2)})^{\odot 2}\right) \\
+&\approx \begin{pmatrix} 28.0266 / 19.7530 \\ 16.3855 / 16.7804 \\ 11.6410 / 19.7530 \end{pmatrix} \\
+&\approx \begin{pmatrix} 1.4189 \\ 0.9765 \\ 0.5893 \end{pmatrix}
+\end{aligned}
+\]
 
 </li>
 <li><p><strong>第 2 轮预测矩阵与误差</strong>：</p>
 
 \[
-   \hat{R}^{(2)} = u^{(2)} (v^{(2)})^\top \approx \begin{pmatrix} 4.0964 \\ 1.7241 \end{pmatrix} \begin{pmatrix} 1.4189 & 0.9765 & 0.5893 \end{pmatrix} \approx \begin{pmatrix} 5.8122 & 4.0000 & 2.4141 \\ 2.4463 & \mathbf{1.6836} & 1.0161 \end{pmatrix}
-   \]
+\begin{aligned}
+\hat{R}^{(2)} &= u^{(2)} (v^{(2)})^\top \\
+&\approx \begin{pmatrix} 4.0964 \\ 1.7241 \end{pmatrix} \begin{pmatrix} 1.4189 & 0.9765 & 0.5893 \end{pmatrix} \\
+&\approx \begin{pmatrix} 5.8122 & 4.0000 & 2.4141 \\ 2.4463 & \mathbf{1.6836} & 1.0161 \end{pmatrix}
+\end{aligned}
+\]
 
 <p>此时已知条目上的总平方误差进一步从 \(1.6000\) 降至 \(E^{(2)} = \left\| M \odot \left(R_{\text{obs}} - \hat{R}^{(2)}\right) \right\|_F^2 \approx 1.3740\)。</p>
 </li>
@@ -530,14 +575,24 @@ u = \left(R_{\text{obs}} v\right) \oslash \left(M v^{\odot 2}\right), \qquad v =
 <p>收敛后的矩阵分解与预测结果可写为：</p>
 
 \[
-R = \begin{pmatrix} 6 & 4 & 2 \\ 2 & ? & 2 \end{pmatrix} \approx \hat{R}^* = u^* (v^*)^\top \approx \begin{pmatrix} 4.1037 \\ 1.6998 \end{pmatrix} \begin{pmatrix} 1.4203 & 0.9747 & 0.5883 \end{pmatrix} \approx \begin{pmatrix} 5.8284 & 4.0000 & 2.4142 \\ 2.4142 & \mathbf{1.6569} & 1.0000 \end{pmatrix}
-   \]
+\begin{aligned}
+R &= \begin{pmatrix} 6 & 4 & 2 \\ 2 & ? & 2 \end{pmatrix} \\
+&\approx \hat{R}^* = u^* (v^*)^\top \\
+&\approx \begin{pmatrix} 4.1037 \\ 1.6998 \end{pmatrix} \begin{pmatrix} 1.4203 & 0.9747 & 0.5883 \end{pmatrix} \\
+&\approx \begin{pmatrix} 5.8284 & 4.0000 & 2.4142 \\ 2.4142 & \mathbf{1.6569} & 1.0000 \end{pmatrix}
+\end{aligned}
+\]
    
 
 <p>对应的已知条目残差矩阵与最终误差为：</p>
 
 \[
-M \odot \left(R_{\text{obs}} - \hat{R}^*\right) \approx \begin{pmatrix} 0.1716 & 0 & -0.4142 \\ -0.4142 & 0 & 1.0000 \end{pmatrix}, \qquad E^* = \left\| M \odot \left(R_{\text{obs}} - \hat{R}^*\right) \right\|_F^2 \approx 1.3726
+\begin{gathered}
+M \odot \left(R_{\text{obs}} - \hat{R}^*\right) \approx
+\begin{pmatrix} 0.1716 & 0 & -0.4142 \\ -0.4142 & 0 & 1.0000 \end{pmatrix}, \\
+E^* = \left\| M \odot \left(R_{\text{obs}} - \hat{R}^*\right) \right\|_F^2
+\approx 1.3726
+\end{gathered}
 \]
 
 
@@ -551,27 +606,50 @@ M \odot \left(R_{\text{obs}} - \hat{R}^*\right) \approx \begin{pmatrix} 0.1716 &
 <h2 id="二、推广到-个隐含特征与正则化（矩阵形式）"><a href="#二、推广到-个隐含特征与正则化（矩阵形式）" class="headerlink" title="二、推广到  个隐含特征与正则化（矩阵形式）"></a>二、推广到 \(k\) 个隐含特征与正则化（矩阵形式）</h2><p>实际推荐系统中，单个隐含特征表达能力太弱，通常为 \(m\) 位用户和 \(n\) 部电影各分配 \(k\) 维隐向量 \(\mathbf{u}_i, \mathbf{v}_j \in \mathbb{R}^k\)，按行拼成隐因子矩阵：</p>
 
 \[
-U = \begin{pmatrix} \mathbf{u}_1^\top \\ \vdots \\ \mathbf{u}_m^\top \end{pmatrix} \in \mathbb{R}^{m \times k}, \qquad V = \begin{pmatrix} \mathbf{v}_1^\top \\ \vdots \\ \mathbf{v}_n^\top \end{pmatrix} \in \mathbb{R}^{n \times k}, \qquad \hat{R} = U V^\top \in \mathbb{R}^{m \times n}
+\begin{aligned}
+U &= \begin{pmatrix} \mathbf{u}_1^\top \\ \vdots \\ \mathbf{u}_m^\top \end{pmatrix} \in \mathbb{R}^{m \times k}, \\
+V &= \begin{pmatrix} \mathbf{v}_1^\top \\ \vdots \\ \mathbf{v}_n^\top \end{pmatrix} \in \mathbb{R}^{n \times k}, \\
+\hat{R} &= U V^\top \in \mathbb{R}^{m \times n}
+\end{aligned}
 \]
 
 
 <p>为了防止过拟合（例如本例中电影 B 只有 \(1\) 条评分，一旦 \(k > 1\) 就会欠定），并保证各岭回归子问题的系数矩阵正定可逆，在目标函数中加入 \(L_2\) 正则项（\(\lambda > 0\)）：</p>
 
 \[
-E(U, V) = \sum_{(i, j) \in \Omega} \left(r_{ij} - \mathbf{u}_i^\top \mathbf{v}_j\right)^2 + \lambda \left(\sum_{i} \|\mathbf{u}_i\|_2^2 + \sum_{j} \|\mathbf{v}_j\|_2^2\right) = \left\| M \odot \left(R_{\text{obs}} - U V^\top\right) \right\|_F^2 + \lambda\left(\|U\|_F^2 + \|V\|_F^2\right)
+\begin{aligned}
+E(U, V) &= \sum_{(i, j) \in \Omega} \left(r_{ij} - \mathbf{u}_i^\top \mathbf{v}_j\right)^2 \\
+&\quad{}+ \lambda \left(\sum_{i} \|\mathbf{u}_i\|_2^2 + \sum_{j} \|\mathbf{v}_j\|_2^2\right) \\
+&= \left\| M \odot \left(R_{\text{obs}} - U V^\top\right) \right\|_F^2 \\
+&\quad{}+ \lambda\left(\|U\|_F^2 + \|V\|_F^2\right)
+\end{aligned}
 \]
 
 
 <h3 id="闭式更新的矩阵形式"><a href="#闭式更新的矩阵形式" class="headerlink" title="闭式更新的矩阵形式"></a>闭式更新的矩阵形式</h3><h4 id="1-理想情形：无缺失值（-全为-）"><a href="#1-理想情形：无缺失值（-全为-）" class="headerlink" title="1. 理想情形：无缺失值（ 全为 ）"></a>1. 理想情形：无缺失值（\(M\) 全为 \(1\)）</h4><p>若评分矩阵 \(R\) 完整无缺失，对 \(E(U, V) = \|R - U V^\top\|_F^2 + \lambda(\|U\|_F^2 + \|V\|_F^2)\) 直接求矩阵梯度并令其为 \(0\)，整理提取公因式即可<strong>一步完成整张矩阵的全局更新</strong>：</p>
 
 \[
-\frac{\partial E}{\partial U} = -2(R - U V^\top)V + 2\lambda U = 0 \implies U\left(V^\top V + \lambda I_k\right) = R V \implies U = R V \left(V^\top V + \lambda I_k\right)^{-1}
+\begin{aligned}
+\frac{\partial E}{\partial U}
+&= -2(R - U V^\top)V + 2\lambda U = 0 \\
+\implies U\left(V^\top V + \lambda I_k\right)
+&= R V \\
+\implies U
+&= R V \left(V^\top V + \lambda I_k\right)^{-1}
+\end{aligned}
 \]
 
 
 
 \[
-\frac{\partial E}{\partial V} = -2(R - U V^\top)^\top U + 2\lambda V = 0 \implies V\left(U^\top U + \lambda I_k\right) = R^\top U \implies V = R^\top U \left(U^\top U + \lambda I_k\right)^{-1}
+\begin{aligned}
+\frac{\partial E}{\partial V}
+&= -2(R - U V^\top)^\top U + 2\lambda V = 0 \\
+\implies V\left(U^\top U + \lambda I_k\right)
+&= R^\top U \\
+\implies V
+&= R^\top U \left(U^\top U + \lambda I_k\right)^{-1}
+\end{aligned}
 \]
 
 
@@ -585,8 +663,12 @@ E(U, V) = \sum_{(i, j) \in \Omega} \left(r_{ij} - \mathbf{u}_i^\top \mathbf{v}_j
 </li>
 <li><strong>对向量 \(\mathbf{u}_i\) 求梯度并令其为 \(\mathbf{0}\)</strong>（链式法则：\(\nabla_{\mathbf{u}_i}(\mathbf{v}_j^\top \mathbf{u}_i) = \mathbf{v}_j\)，\(\nabla_{\mathbf{u}_i}(\mathbf{u}_i^\top \mathbf{u}_i) = 2\mathbf{u}_i\)）：
 \[
-   \nabla_{\mathbf{u}_i} E = \sum_{j \in \Omega_i} 2\left(\mathbf{v}_j^\top \mathbf{u}_i - r_{ij}\right)\mathbf{v}_j + 2\lambda \mathbf{u}_i = \mathbf{0}
-   \]
+\begin{aligned}
+\nabla_{\mathbf{u}_i} E
+&= \sum_{j \in \Omega_i} 2\left(\mathbf{v}_j^\top \mathbf{u}_i - r_{ij}\right)\mathbf{v}_j \\
+&\quad{}+ 2\lambda \mathbf{u}_i = \mathbf{0}
+\end{aligned}
+\]
 </li>
 <li><strong>两边除以 \(2\)，把公共向量 \(\mathbf{u}_i\) 提到求和号右侧</strong>：<br>因为 \(\mathbf{v}_j^\top \mathbf{u}_i\) 是标量，可写到 \(\mathbf{v}_j\) 右侧得到 \((\mathbf{v}_j^\top \mathbf{u}_i)\mathbf{v}_j = \mathbf{v}_j(\mathbf{v}_j^\top \mathbf{u}_i) = (\mathbf{v}_j \mathbf{v}_j^\top)\mathbf{u}_i\)，从而把与 \(j\) 无关的 \(\mathbf{u}_i\) 提出来：
 \[
@@ -599,15 +681,21 @@ E(U, V) = \sum_{(i, j) \in \Omega} \left(r_{ij} - \mathbf{u}_i^\top \mathbf{v}_j
 <li><p><strong>固定 \(V\)，更新用户 \(\mathbf{u}_i\)</strong>（\(\mathbf{r}_{i,\cdot}^{\text{obs}} \in \mathbb{R}^{n \times 1}\) 为 \(R_{\text{obs}}\) 第 \(i\) 行的转置）：</p>
 
 \[
-  \mathbf{u}_i = \left(V^\top D_i V + \lambda I_k\right)^{-1} V^\top \mathbf{r}_{i,\cdot}^{\text{obs}} = \left(V_{\Omega_i}^\top V_{\Omega_i} + \lambda I_k\right)^{-1} V_{\Omega_i}^\top \mathbf{r}_i
-  \]
+\begin{aligned}
+\mathbf{u}_i &= \left(V^\top D_i V + \lambda I_k\right)^{-1} V^\top \mathbf{r}_{i,\cdot}^{\text{obs}} \\
+&= \left(V_{\Omega_i}^\top V_{\Omega_i} + \lambda I_k\right)^{-1} V_{\Omega_i}^\top \mathbf{r}_i
+\end{aligned}
+\]
 
 </li>
 <li><p><strong>固定 \(U\)，更新电影 \(\mathbf{v}_j\)</strong>（同理对 \(\mathbf{v}_j\) 求梯度并令其为 \(\mathbf{0}\)，\(\mathbf{r}_{\cdot,j}^{\text{obs}} \in \mathbb{R}^{m \times 1}\) 为 \(R_{\text{obs}}\) 第 \(j\) 列）：</p>
 
 \[
-  \mathbf{v}_j = \left(U^\top \tilde{D}_j U + \lambda I_k\right)^{-1} U^\top \mathbf{r}_{\cdot,j}^{\text{obs}} = \left(U_{\Omega_j}^\top U_{\Omega_j} + \lambda I_k\right)^{-1} U_{\Omega_j}^\top \mathbf{r}_{\cdot j}
-  \]
+\begin{aligned}
+\mathbf{v}_j &= \left(U^\top \tilde{D}_j U + \lambda I_k\right)^{-1} U^\top \mathbf{r}_{\cdot,j}^{\text{obs}} \\
+&= \left(U_{\Omega_j}^\top U_{\Omega_j} + \lambda I_k\right)^{-1} U_{\Omega_j}^\top \mathbf{r}_{\cdot j}
+\end{aligned}
+\]
 </li>
 </ul>
 <p>其中 \(V_{\Omega_i} \in \mathbb{R}^{|\Omega_i| \times k}\) 是把缺失行删去后的压缩子矩阵，\(\mathbf{r}_i \in \mathbb{R}^{|\Omega_i|}\) 是对应评分列向量（与带 \(D_i\) 的全矩阵写法完全等价，且因 \(R_{\text{obs}}\) 缺失位已置 \(0\)，有 \(V^\top D_i \mathbf{r}_{i,\cdot}^{\text{obs}} = V^\top \mathbf{r}_{i,\cdot}^{\text{obs}}\)）。当 \(k = 1, \lambda = 0\) 时，\(V^\top D_i V\) 退化为标量 \(\sum_{j \in \Omega_i} v_j^2\)，立即回到第一节的掩码矩阵公式。</p>
@@ -622,15 +710,25 @@ V^{(0)} = \begin{pmatrix} 1 & 0 \\ 1 & 1 \\ 0 & 1 \end{pmatrix}
 <li><p><strong>用户 A</strong>（\(D_1 = \operatorname{diag}(1, 1, 1) = I_3\)）：</p>
 
   \[
-  \mathbf{u}_1^{(1)} = \left(\begin{pmatrix} 1 & 1 & 0 \\ 0 & 1 & 1 \end{pmatrix}\begin{pmatrix} 1 & 0 \\ 1 & 1 \\ 0 & 1 \end{pmatrix} + \begin{pmatrix} 1 & 0 \\ 0 & 1 \end{pmatrix}\right)^{-1} \begin{pmatrix} 1 & 1 & 0 \\ 0 & 1 & 1 \end{pmatrix}\begin{pmatrix} 6 \\ 4 \\ 2 \end{pmatrix} = \begin{pmatrix} 3 & 1 \\ 1 & 3 \end{pmatrix}^{-1}\begin{pmatrix} 10 \\ 6 \end{pmatrix} = \begin{pmatrix} 3 \\ 1 \end{pmatrix}
-  \]
+\begin{aligned}
+\mathbf{u}_1^{(1)} &= \left(\begin{pmatrix} 1 & 1 & 0 \\ 0 & 1 & 1 \end{pmatrix}\begin{pmatrix} 1 & 0 \\ 1 & 1 \\ 0 & 1 \end{pmatrix} + \begin{pmatrix} 1 & 0 \\ 0 & 1 \end{pmatrix}\right)^{-1} \\
+&\quad{}\times \begin{pmatrix} 1 & 1 & 0 \\ 0 & 1 & 1 \end{pmatrix}\begin{pmatrix} 6 \\ 4 \\ 2 \end{pmatrix} \\
+&= \begin{pmatrix} 3 & 1 \\ 1 & 3 \end{pmatrix}^{-1}\begin{pmatrix} 10 \\ 6 \end{pmatrix} \\
+&= \begin{pmatrix} 3 \\ 1 \end{pmatrix}
+\end{aligned}
+\]
 
 </li>
 <li><p><strong>用户 B</strong>（\(D_2 = \operatorname{diag}(1, 0, 1)\)，电影 B 缺失被掩码置零）：</p>
 
 \[
-  \mathbf{u}_2^{(1)} = \left(\begin{pmatrix} 1 & 1 & 0 \\ 0 & 1 & 1 \end{pmatrix}\begin{pmatrix} 1 & 0 & 0 \\ 0 & 0 & 0 \\ 0 & 0 & 1 \end{pmatrix}\begin{pmatrix} 1 & 0 \\ 1 & 1 \\ 0 & 1 \end{pmatrix} + \begin{pmatrix} 1 & 0 \\ 0 & 1 \end{pmatrix}\right)^{-1} \begin{pmatrix} 1 & 1 & 0 \\ 0 & 1 & 1 \end{pmatrix}\begin{pmatrix} 2 \\ 0 \\ 2 \end{pmatrix} = \begin{pmatrix} 2 & 0 \\ 0 & 2 \end{pmatrix}^{-1}\begin{pmatrix} 2 \\ 2 \end{pmatrix} = \begin{pmatrix} 1 \\ 1 \end{pmatrix}
-  \]
+\begin{aligned}
+\mathbf{u}_2^{(1)} &= \left(\begin{pmatrix} 1 & 1 & 0 \\ 0 & 1 & 1 \end{pmatrix}\begin{pmatrix} 1 & 0 & 0 \\ 0 & 0 & 0 \\ 0 & 0 & 1 \end{pmatrix}\begin{pmatrix} 1 & 0 \\ 1 & 1 \\ 0 & 1 \end{pmatrix} + \begin{pmatrix} 1 & 0 \\ 0 & 1 \end{pmatrix}\right)^{-1} \\
+&\quad{}\times \begin{pmatrix} 1 & 1 & 0 \\ 0 & 1 & 1 \end{pmatrix}\begin{pmatrix} 2 \\ 0 \\ 2 \end{pmatrix} \\
+&= \begin{pmatrix} 2 & 0 \\ 0 & 2 \end{pmatrix}^{-1}\begin{pmatrix} 2 \\ 2 \end{pmatrix} \\
+&= \begin{pmatrix} 1 \\ 1 \end{pmatrix}
+\end{aligned}
+\]
 </li>
 </ul>
 <p>按行拼成用户矩阵：\(U^{(1)} = \begin{pmatrix} 3 & 1 \\ 1 & 1 \end{pmatrix}\)。</p>
@@ -638,44 +736,74 @@ V^{(0)} = \begin{pmatrix} 1 & 0 \\ 1 & 1 \\ 0 & 1 \end{pmatrix}
 <li><p><strong>电影 A 与电影 C</strong>（\(\tilde{D}_1 = \tilde{D}_3 = I_2\)，共享同一个逆矩阵）：</p>
 
 \[
-  (U^{(1)})^\top I_2 U^{(1)} + I_2 = \begin{pmatrix} 3 & 1 \\ 1 & 1 \end{pmatrix}\begin{pmatrix} 3 & 1 \\ 1 & 1 \end{pmatrix} + \begin{pmatrix} 1 & 0 \\ 0 & 1 \end{pmatrix} = \begin{pmatrix} 11 & 4 \\ 4 & 3 \end{pmatrix}
-  \]
+\begin{aligned}
+(U^{(1)})^\top I_2 U^{(1)} + I_2 &= \begin{pmatrix} 3 & 1 \\ 1 & 1 \end{pmatrix}\begin{pmatrix} 3 & 1 \\ 1 & 1 \end{pmatrix} + \begin{pmatrix} 1 & 0 \\ 0 & 1 \end{pmatrix} \\
+&= \begin{pmatrix} 11 & 4 \\ 4 & 3 \end{pmatrix}
+\end{aligned}
+\]
 
 
 \[
-  \mathbf{v}_1^{(1)} = \begin{pmatrix} 11 & 4 \\ 4 & 3 \end{pmatrix}^{-1}\begin{pmatrix} 3 & 1 \\ 1 & 1 \end{pmatrix}\begin{pmatrix} 6 \\ 2 \end{pmatrix} = \begin{pmatrix} 11 & 4 \\ 4 & 3 \end{pmatrix}^{-1}\begin{pmatrix} 20 \\ 8 \end{pmatrix} = \frac{1}{17}\begin{pmatrix} 28 \\ 8 \end{pmatrix} \approx \begin{pmatrix} 1.6471 \\ 0.4706 \end{pmatrix}
-  \]
+\begin{aligned}
+\mathbf{v}_1^{(1)} &= \begin{pmatrix} 11 & 4 \\ 4 & 3 \end{pmatrix}^{-1}\begin{pmatrix} 3 & 1 \\ 1 & 1 \end{pmatrix}\begin{pmatrix} 6 \\ 2 \end{pmatrix} \\
+&= \begin{pmatrix} 11 & 4 \\ 4 & 3 \end{pmatrix}^{-1}\begin{pmatrix} 20 \\ 8 \end{pmatrix} \\
+&= \frac{1}{17}\begin{pmatrix} 28 \\ 8 \end{pmatrix} \\
+&\approx \begin{pmatrix} 1.6471 \\ 0.4706 \end{pmatrix}
+\end{aligned}
+\]
 
 
 \[
-  \mathbf{v}_3^{(1)} = \begin{pmatrix} 11 & 4 \\ 4 & 3 \end{pmatrix}^{-1}\begin{pmatrix} 3 & 1 \\ 1 & 1 \end{pmatrix}\begin{pmatrix} 2 \\ 2 \end{pmatrix} = \begin{pmatrix} 11 & 4 \\ 4 & 3 \end{pmatrix}^{-1}\begin{pmatrix} 8 \\ 4 \end{pmatrix} = \frac{1}{17}\begin{pmatrix} 8 \\ 12 \end{pmatrix} \approx \begin{pmatrix} 0.4706 \\ 0.7059 \end{pmatrix}
-  \]
+\begin{aligned}
+\mathbf{v}_3^{(1)} &= \begin{pmatrix} 11 & 4 \\ 4 & 3 \end{pmatrix}^{-1}\begin{pmatrix} 3 & 1 \\ 1 & 1 \end{pmatrix}\begin{pmatrix} 2 \\ 2 \end{pmatrix} \\
+&= \begin{pmatrix} 11 & 4 \\ 4 & 3 \end{pmatrix}^{-1}\begin{pmatrix} 8 \\ 4 \end{pmatrix} \\
+&= \frac{1}{17}\begin{pmatrix} 8 \\ 12 \end{pmatrix} \\
+&\approx \begin{pmatrix} 0.4706 \\ 0.7059 \end{pmatrix}
+\end{aligned}
+\]
 
 </li>
 <li><p><strong>电影 B</strong>（\(\tilde{D}_2 = \operatorname{diag}(1, 0)\)，仅有 \(1\) 条已知评分，\(|\Omega_2| = 1 < k = 2\)）：</p>
 
 \[
-  (U^{(1)})^\top \tilde{D}_2 U^{(1)} = \begin{pmatrix} 3 & 1 \\ 1 & 1 \end{pmatrix}\begin{pmatrix} 1 & 0 \\ 0 & 0 \end{pmatrix}\begin{pmatrix} 3 & 1 \\ 1 & 1 \end{pmatrix} = \begin{pmatrix} 9 & 3 \\ 3 & 1 \end{pmatrix} \quad \text{（行列式为 } 0\text{，奇异不可逆）}
-  \]
+\begin{aligned}
+(U^{(1)})^\top \tilde{D}_2 U^{(1)} &= \begin{pmatrix} 3 & 1 \\ 1 & 1 \end{pmatrix}\begin{pmatrix} 1 & 0 \\ 0 & 0 \end{pmatrix}\begin{pmatrix} 3 & 1 \\ 1 & 1 \end{pmatrix} \\
+&= \begin{pmatrix} 9 & 3 \\ 3 & 1 \end{pmatrix} \quad \text{（行列式为 } 0\text{，奇异不可逆）}
+\end{aligned}
+\]
 
 <p>加上正则项 \(\lambda I_2 = I_2\) 后才变为正定可逆矩阵：</p>
 
 \[
-  \mathbf{v}_2^{(1)} = \left(\begin{pmatrix} 9 & 3 \\ 3 & 1 \end{pmatrix} + \begin{pmatrix} 1 & 0 \\ 0 & 1 \end{pmatrix}\right)^{-1}\begin{pmatrix} 3 & 1 \\ 1 & 1 \end{pmatrix}\begin{pmatrix} 4 \\ 0 \end{pmatrix} = \begin{pmatrix} 10 & 3 \\ 3 & 2 \end{pmatrix}^{-1}\begin{pmatrix} 12 \\ 4 \end{pmatrix} = \frac{1}{11}\begin{pmatrix} 12 \\ 4 \end{pmatrix} \approx \begin{pmatrix} 1.0909 \\ 0.3636 \end{pmatrix}
-  \]
+\begin{aligned}
+\mathbf{v}_2^{(1)} &= \left(\begin{pmatrix} 9 & 3 \\ 3 & 1 \end{pmatrix} + \begin{pmatrix} 1 & 0 \\ 0 & 1 \end{pmatrix}\right)^{-1} \\
+&\quad{}\times \begin{pmatrix} 3 & 1 \\ 1 & 1 \end{pmatrix}\begin{pmatrix} 4 \\ 0 \end{pmatrix} \\
+&= \begin{pmatrix} 10 & 3 \\ 3 & 2 \end{pmatrix}^{-1}\begin{pmatrix} 12 \\ 4 \end{pmatrix} \\
+&= \frac{1}{11}\begin{pmatrix} 12 \\ 4 \end{pmatrix} \\
+&\approx \begin{pmatrix} 1.0909 \\ 0.3636 \end{pmatrix}
+\end{aligned}
+\]
 </li>
 </ul>
 <h4 id="3-预测矩阵、误差追踪与收敛结果"><a href="#3-预测矩阵、误差追踪与收敛结果" class="headerlink" title="3. 预测矩阵、误差追踪与收敛结果"></a>3. 预测矩阵、误差追踪与收敛结果</h4><p>第 1 轮迭代后的预测矩阵为：</p>
 
 \[
-\hat{R}^{(1)} = U^{(1)} (V^{(1)})^\top \approx \begin{pmatrix} 3 & 1 \\ 1 & 1 \end{pmatrix}\begin{pmatrix} 1.6471 & 1.0909 & 0.4706 \\ 0.4706 & 0.3636 & 0.7059 \end{pmatrix} \approx \begin{pmatrix} 5.4118 & 3.6364 & 2.1176 \\ 2.1176 & \mathbf{1.4545} & 1.1765 \end{pmatrix}
-  \]
+\begin{aligned}
+\hat{R}^{(1)} &= U^{(1)} (V^{(1)})^\top \\
+&\approx \begin{pmatrix} 3 & 1 \\ 1 & 1 \end{pmatrix}\begin{pmatrix} 1.6471 & 1.0909 & 0.4706 \\ 0.4706 & 0.3636 & 0.7059 \end{pmatrix} \\
+&\approx \begin{pmatrix} 5.4118 & 3.6364 & 2.1176 \\ 2.1176 & \mathbf{1.4545} & 1.1765 \end{pmatrix}
+\end{aligned}
+\]
   
 
 <p>继续交替迭代至收敛（\(\lambda = 1\)）：</p>
 
 \[
-\hat{R}^* = U^* (V^*)^\top \approx \begin{pmatrix} 2.3448 & 0.7905 \\ 0.7233 & 0.7572 \end{pmatrix}\begin{pmatrix} 1.9736 & 1.3168 & 0.6264 \\ 0.6907 & 0.4439 & 0.7239 \end{pmatrix} \approx \begin{pmatrix} 5.1736 & 3.4384 & 2.0410 \\ 1.9505 & \mathbf{1.2885} & 1.0012 \end{pmatrix}
+\begin{aligned}
+\hat{R}^* &= U^* (V^*)^\top \\
+&\approx \begin{pmatrix} 2.3448 & 0.7905 \\ 0.7233 & 0.7572 \end{pmatrix}\begin{pmatrix} 1.9736 & 1.3168 & 0.6264 \\ 0.6907 & 0.4439 & 0.7239 \end{pmatrix} \\
+&\approx \begin{pmatrix} 5.1736 & 3.4384 & 2.0410 \\ 1.9505 & \mathbf{1.2885} & 1.0012 \end{pmatrix}
+\end{aligned}
 \]
 
 
